@@ -1,12 +1,14 @@
 // The page for authors of retexture packs. The machines, the reading of the pack and all messages about it are the mod's own code.
-import { PackFolder } from './folder.js';
+import { PackFolder, call, sample } from './folder.js';
 import { Layout, form, make } from './layers.js';
 import { FONTS, explain, player } from './player.js';
+import { publish } from './publish.js';
+import { chooseMachines, newPack } from './wizard.js';
 
 const $ = id => document.getElementById(id);
 const SIDES = ['north', 'east', 'south', 'west'];
 const canvas = $('canvas');
-let scene, code, machines, format, machine, folder = null, layout, chosen = -1, tab = 'pictures', playing = true;
+let version, scene, code, machines, format, machine, folder = null, layout, chosen = -1, tab = 'pictures', playing = true;
 let state = 1, side = 0, product = 0, place = { x: 0, z: 0, side: 1 }, frame = [1, 1], problems = new Map();
 
 const skin = (name, look = machine.name) => `Skin/Machines/${look}/${name}`;
@@ -47,7 +49,6 @@ async function show(next = machine) {
   await scene.renderer.settled();
   scene.step(0);
   scene.run(playing);
-  $('hint').hidden = true;
   read();
   list();
   buttons();
@@ -75,15 +76,54 @@ async function open() {
   try { await next.scan(); } catch (e) { scene.run(playing); throw e; }
   folder = next;
   problems.clear();
-  $('pack').textContent = folder.name;
-  hear(scene.web.Studio.Open(folder.name), []);
-  const first = own(machine.name).length ? machine : machines.find(m => own(m.name).length) ?? machine;
-  await show(first);
+  $('publish').hidden = !folder.path;
+  if (folder.path) {
+    $('pack').textContent = folder.name;
+    $('pack').title = folder.path;
+    hear(scene.web.Studio.Open(folder.name), []);
+    await show(mine().find(m => own(m.name).length) ?? mine()[0] ?? machine);
+  }
+  cover();
 }
+/** The machines that the author chose for the pack. */
+const mine = () => machines.filter(m => folder?.looks.includes(m.name));
+const button = (textContent, click, className = '') => make('button', { textContent, className, on: { click } });
+/** Without a pack or its machines there is nothing to show, only a way to go on. */
+function cover() {
+  const none = !folder?.path, empty = !none && !mine().length, others = none ? 0 : folder.looks.length;
+  document.body.classList.toggle('none', none);
+  $('cover').hidden = !none && !empty;
+  $('cover').replaceChildren(...none ? [make('h2', { textContent: 'Change the look of the machines' }),
+    make('p', { textContent: folder?.problem || 'A retexture pack is a mod for RimWorld with your pictures for the machines of RimFactory Evolved.' }),
+    make('div', { className: 'choice' },
+      make('button', { className: 'main', on: { click: create } }, make('b', { textContent: 'Create a new pack' }), 'Choose a name and the machines, and get a folder that is ready for your pictures'),
+      make('button', { on: { click: choose } }, make('b', { textContent: 'Open a pack' }), 'Choose the folder of a pack on this computer. The next time it opens by itself'))]
+    : empty ? [make('h2', { textContent: 'This pack has no machines to show yet' }),
+      make('p', { textContent: others ? `It changes ${others} other machines, such as drills, belts, storage units and wagons. The Pack Studio cannot show them yet.` : 'Choose the machines that you want to change. You can add and remove them at any time.' }), button('Add machines', add, 'main')] : []);
+}
+const create = act(async () => { if (await newPack({ machines, original, files: (name, author) => JSON.parse(scene.web.Studio.NewPack(name, author, version.game)) })) location.reload(); });
+const add = act(async () => {
+  const names = await chooseMachines(machines.filter(m => !mine().includes(m)), original);
+  for (const name of names) await folder.add(name);
+  if (names.length) { await watch(); await show(machines.find(m => m.name === names[0])); cover(); }
+});
+const removeMachine = act(async m => {
+  const files = own(m.name).length;
+  if (!confirm(`Remove ${m.title} from the pack?` + (files ? ` Its folder with ${files} ${files === 1 ? 'file' : 'files'} goes to the Recycle Bin.` : ''))) return;
+  await folder.removeLook(m.name);
+  await watch();
+  if (m === machine && mine().length) await show(mine()[0]);
+  cover();
+});
+/** Puts the original pictures of the machine beside the pack and shows them in the Explorer. */
+const samples = act(async () => {
+  for (const look of [machine, ...machine.shared]) for (const path of look.textures) await sample(`${look.name}/${file(path)}.png`, await png(await (await fetch(await original(path))).blob()));
+  await call('show', { look: machine.name, samples: true });
+});
 let looking = false;
 /** Shows what other programs saved in the folder. */
 async function watch() {
-  if (!folder || looking) return;
+  if (!folder?.path || looking) return;
   looking = true;
   try {
     const before = new Map([...folder.known].map(([path, f]) => [path, f.stamp]));
@@ -91,11 +131,11 @@ async function watch() {
     const changed = new Set([...folder.known.keys(), ...before.keys()].filter(p => before.get(p) !== folder.known.get(p)?.stamp).map(p => p.split('/')[2]));
     hear(scene.web.Studio.Watch(), changed);
     list();
+    cover();
     if ([machine, ...machine.shared].some(l => changed.has(l.name)) || [...changed].some(n => n?.endsWith('.rfefont'))) { if (!playing) await redraw(); if (written !== text()) read(); else if (tab === 'pictures') panel(); }
   } catch (e) { fail(e); } finally { looking = false; }
 }
 async function save(path, data) {
-  if (!folder) throw Error('Open the folder of your pack first.');
   await folder.write(path, data);
   await watch();
 }
@@ -148,7 +188,7 @@ function picture(name, path, look) {
     dragover: e => { e.preventDefault(); card.classList.add('over'); }, dragleave: () => card.classList.remove('over'),
     drop: e => { e.preventDefault(); card.classList.remove('over'); if (e.dataTransfer.files[0]) replace(e.dataTransfer.files[0]); } } },
   image, make('b', { textContent: name }, make('small', { textContent: !path ? 'Extra picture for layers' : mine ? 'From your pack' : 'Original' })),
-  make('div', { className: 'actions' }, make('button', { textContent: 'Replace', disabled: !folder, on: { click: ask('image/*', replace) } }),
+  make('div', { className: 'actions' }, make('button', { textContent: 'Replace', on: { click: ask('image/*', replace) } }),
     mine ? make('button', { textContent: path ? 'Use original' : 'Delete', on: { click: () => drop(target) } }) : null));
   return card;
 }
@@ -156,7 +196,7 @@ function picture(name, path, look) {
 function shader(name, look) {
   const target = skin(name + '.frag.glsl', look), mine = folder?.read(target), source = scene.renderer.shaders.programs.find(p => p.defName === name)?.fragment;
   return make('div', { className: 'picture shader' }, make('b', { textContent: name }, make('small', { textContent: mine ? 'From your pack. Edit it with any text editor' : 'Original' })), make('div', { className: 'actions' },
-    mine ? make('button', { textContent: 'Use original', on: { click: () => drop(target) } }) : make('button', { textContent: 'Copy to the pack', disabled: !folder || !source, on: { click: act(() => save(target, new TextEncoder().encode(code[source]))) } })));
+    mine ? make('button', { textContent: 'Use original', on: { click: () => drop(target) } }) : make('button', { textContent: 'Copy to the pack', disabled: !source, on: { click: act(() => save(target, new TextEncoder().encode(code[source]))) } })));
 }
 const extras = () => own(machine.name).filter(n => /\.png$/i.test(n)).map(n => n.slice(0, -4)).filter(n => !machine.textures.some(t => file(t) === n));
 const addPicture = act(async source => save(skin(source.name.replace(/\.\w+$/, '').replace(/[^\w-]+/g, '_') + '.png'), await png(source)));
@@ -169,8 +209,9 @@ const addFont = act(async source => {
 const panels = {
   pictures: () => [
     make('p', { className: 'note', textContent: 'Drop a picture on a card, or save it into the pack folder from any program. The machine shows it at once.' }),
+    make('div', { className: 'actions' }, button('Open the folder', act(() => call('show', { look: machine.name }))), button('Get the original pictures', samples)),
     ...machine.textures.map(t => picture(file(t), t)), make('h3', { textContent: 'Extra pictures for layers' }), ...extras().map(n => picture(n)),
-    make('button', { textContent: 'Add a picture', disabled: !folder, on: { click: ask('image/*', addPicture) } }),
+    make('button', { textContent: 'Add a picture', on: { click: ask('image/*', addPicture) } }),
     ...[machine, ...machine.shared].flatMap(l => [l !== machine && make('h3', { textContent: `${l.name}, shared with other machines` }), ...l === machine ? [] : l.textures.map(t => picture(file(t), t, l.name)), ...l.shaders.map(s => shader(s, l.name))]),
   ],
   layers() {
@@ -182,23 +223,23 @@ const panels = {
     return [
       make('p', { className: 'note', textContent: 'Layers are drawn over the machine, the last one on top.' }),
       machine.parts.length ? make('div', { className: 'row' }, make('span', { className: 'name', textContent: 'Hide' }), make('div', { className: 'chips' }, ...machine.parts.map(part => make('button', {
-        textContent: part, disabled: !folder, ariaPressed: String(layout.hidden.includes(part)),
+        textContent: part, ariaPressed: String(layout.hidden.includes(part)),
         on: { click: () => { layout.hidden = layout.hidden.includes(part) ? layout.hidden.filter(p => p !== part) : [...layout.hidden, part]; store(); } } })))) : null,
       ...layers.map((l, i) => make('div', { className: 'layer' }, make('button', { ariaCurrent: String(i === chosen), on: { click: () => { chosen = i === chosen ? -1 : i; panel(); } } },
         layout.get(l, l.localName === 'text' ? 'text' : 'source') || 'Rectangle', make('small', { textContent: [l.localName, layout.get(l, 'side')].filter(Boolean).join(', ') })))),
       make('div', { className: 'actions' }, ...[['Picture', add('picture', { source: extras()[0] ?? '', area: '30 30 40 40' })], ['Bar', add('picture', { area: '20 80 60 6', visible: `0 0 {${percent}} 100`, color: '#60d080' })], ['Text', add('text', { text: `{${percent}}%`, area: '25 40 50 20' })]]
-        .map(([title, click]) => make('button', { textContent: '+ ' + title, disabled: !folder, on: { click } })),
+        .map(([title, click]) => make('button', { textContent: '+ ' + title, on: { click } })),
       layer ? make('button', { textContent: 'Up', disabled: !chosen, on: { click: swap(chosen - 1) } }) : null, layer ? make('button', { textContent: 'Down', disabled: chosen === layers.length - 1, on: { click: swap(chosen + 1) } }) : null,
       layer ? make('button', { textContent: 'Delete', on: { click: () => { layout.remove(layer); chosen = -1; store(); } } }) : null,
       make('button', { textContent: 'Undo', disabled: undo.at(-1)?.[0] !== machine.name, on: { click: () => store(undo.pop()[1], true) } })),
       layer ? form(layout, layer, format, { files: extras(), fonts: [...FONTS, ...folder?.names('Skin/Fonts').map(n => n.replace(/\.rfefont$/, '')) ?? []], values }, () => store()) : null,
       make('h3', { textContent: 'Fonts' }), make('p', { className: 'note', textContent: 'Check that the license of a font allows you to share it with your pack.' }),
-      make('button', { textContent: 'Add a font file', disabled: !folder, on: { click: ask('.ttf,.otf,.woff,.woff2', addFont) } }),
+      make('button', { textContent: 'Add a font file', on: { click: ask('.ttf,.otf,.woff,.woff2', addFont) } }),
     ];
   },
   xml() {
-    const area = make('textarea', { value: written, spellcheck: false, disabled: !folder });
-    return [area, make('button', { className: 'main', textContent: 'Save', disabled: !folder, on: { click: async () => { await store(area.value); read(); } } })];
+    const area = make('textarea', { value: written, spellcheck: false });
+    return [area, make('button', { className: 'main', textContent: 'Save', on: { click: async () => { await store(area.value); read(); } } })];
   },
 };
 function panel() {
@@ -210,9 +251,9 @@ function panel() {
   box();
 }
 function list() {
-  const groups = Map.groupBy(machines, m => m.group);
-  $('machines').replaceChildren(...[...groups].flatMap(([group, all]) => [make('h2', { textContent: group }), ...all.map(m => make('button', { ariaCurrent: String(m === machine), title: own(m.name).length ? 'Your pack changes this machine' : '',
-    on: { click: act(() => { chosen = -1; undo = []; hear('', []); return show(m).then(() => hear('', [])); }) } }, m.title, own(m.name).length ? make('span', { className: 'dot' }) : null))]));
+  const groups = Map.groupBy(mine(), m => m.group);
+  $('machines').replaceChildren(...[...groups].flatMap(([group, all]) => [make('h2', { textContent: group }), ...all.map(m => make('div', { className: 'machine' }, make('button', { ariaCurrent: String(m === machine), title: own(m.name).length ? 'Has files in your pack' : 'Has no files yet',
+    on: { click: act(() => { chosen = -1; undo = []; hear('', []); return show(m).then(() => hear('', [])); }) } }, m.title, own(m.name).length ? make('span', { className: 'dot' }) : null), make('button', { className: 'remove', title: `Remove ${m.title} from the pack`, ariaLabel: `Remove ${m.title} from the pack`, textContent: '×', on: { click: () => removeMachine(m) } })))]));
 }
 
 // The frame of the selected layer on the machine. A layer whose place depends on a value has none.
@@ -248,6 +289,7 @@ $('box').addEventListener('pointerdown', e => {
 // Start.
 const measure = () => { const b = canvas.getBoundingClientRect(), r = Math.min(devicePixelRatio || 1, 2); return [Math.max(1, Math.round(b.width * r)), Math.max(1, Math.round(b.height * r))]; };
 const start = act(async () => {
+  version = await (await fetch('version.json')).json();
   const [width, height] = measure();
   ({ scene, code } = await player(canvas, { width, height, contain: true, onState: ({ progress }) => { if (!playing) return; $('progress').value = progress * 100; $('share').value = Math.round(progress * 100) + '%'; } }));
   machines = JSON.parse(scene.web.Studio.Machines());
@@ -256,13 +298,20 @@ const start = act(async () => {
   $('sides').replaceChildren(...SIDES.map((s, i) => make('button', { textContent: s, on: { click: () => { side = i; set('side', i); } } })));
   await show(machines.find(m => m.name === 'UniversalAssembler') ?? machines[0]);
   new ResizeObserver(() => { scene.resize(...measure()); box(); }).observe(canvas);
-  await open().catch(fail);
+  await open();
   setInterval(() => { if (!document.hidden) watch(); }, 1000);
   document.body.dataset.ready = 'true';
 });
-$('open').addEventListener('click', act(async () => {
-  if (await PackFolder.choose()) location.reload();
-}));
+const choose = act(async e => {
+  const pressed = e.currentTarget, before = [...pressed.childNodes];
+  pressed.disabled = true;
+  pressed.replaceChildren('Choose the folder in the new window');
+  try { if (await PackFolder.choose()) location.reload(); } finally { pressed.disabled = false; pressed.replaceChildren(...before); }
+});
+$('open').addEventListener('click', choose);
+$('new').addEventListener('click', create);
+$('add').addEventListener('click', add);
+$('publish').addEventListener('click', act(() => publish(folder)));
 $('play').addEventListener('click', () => { playing = !playing; scene.run(playing); buttons(); });
 $('progress').addEventListener('input', e => { playing = false; scene.run(false); $('share').value = e.target.value + '%'; set('progress', e.target.value / 100); });
 $('product').addEventListener('click', () => { product = (product + 1) % 5; set('product', product); });
@@ -272,7 +321,7 @@ start();
 
 // A new version is only announced. Without the internet nothing happens.
 (async () => {
-  const mine = await (await fetch('version.json')).json(), { tag_name: tag, html_url: link } = await (await fetch('https://api.github.com/repos/umanamente/rfe-pack-studio/releases/latest')).json();
+  const { version: mine } = await (await fetch('version.json')).json(), { tag_name: tag, html_url: link } = await (await fetch('https://api.github.com/repos/umanamente/rfe-pack-studio/releases/latest')).json();
   const parts = v => v.replace(/^v/, '').split('.').map(Number), [a, b] = [parts(tag), parts(mine)], at = a.findIndex((n, i) => n !== b[i]);
   if (at >= 0 && a[at] > b[at]) Object.assign($('update'), { hidden: false, href: link, textContent: `Version ${tag.replace(/^v/, '')} is available` });
 })().catch(() => {});

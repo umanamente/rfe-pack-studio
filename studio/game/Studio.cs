@@ -155,6 +155,17 @@ public static partial class Studio
         ("name", Text(l.defName)), ("machine", Text(l.Present.First().defName)), ("title", Text(l.Title)), ("group", Text(l.group.ToString())), ("picture", Text(l.Picture)), ("textures", List(l.textures, Text)), ("shaders", List(l.shaders, Text)),
         ("parts", List(l.parts, Text)), ("values", List(l.values, Text)),
         ("shared", List(SkinCatalog.Machines.Where(o => o.shared && o.Present.Any(l.Present.Contains)), o => Object(("name", Text(o.defName)), ("textures", List(o.textures, Text)), ("shaders", List(o.shaders, Text)))))));
+    /// <summary>The files of a new pack, made by the mod as in the game, and a name for its folder.</summary>
+    [JSExport] internal static string NewPack(string name, string author, string gameVersion)
+    {
+        const string made = "/new";
+        try
+        {
+            PackMaker.Create(made, "", name, author, gameVersion, []);
+            return Object(("folder", Text(PackMaker.Slug(name))), ("about", Text(File.ReadAllText(made + "/About/About.xml"))), ("def", Text(File.ReadAllText(made + "/Defs/Pack.xml"))));
+        }
+        finally { if (Directory.Exists(made)) Directory.Delete(made, true); }
+    }
     /// <summary>The format of Machine.xml. The form of the page is made from it.</summary>
     [JSExport] internal static string Format() => Object(
         ("states", List(LayerProperties.States, Text)),

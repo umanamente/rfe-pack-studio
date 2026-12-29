@@ -7,8 +7,9 @@ Shows the machines of [RimFactory Evolved](https://github.com/umanamente/rimfact
 ## For authors of retexture packs
 
 1. Download `PackStudio.zip` from the [latest release](https://github.com/umanamente/rfe-pack-studio/releases/latest) and unpack it outside your pack.
-2. Drop the folder of your pack on `Start.cmd`. The program needs Windows and a browser.
+2. Open `Start.cmd`, then create a new pack or open yours. The program needs Windows and a browser.
 3. Save a picture, a shader or a `Machine.xml` with any program. The machine shows it after a second, and a mistake is explained below the machine.
+4. Press **Publish** when the pack is ready. The program helps to install Git, to get an account on GitHub and to send the pack there.
 
 The [guide](https://github.com/umanamente/rimfactory-evolved/blob/main/RetexturePacks/Guide.md) explains the files of a pack. Drills, belts, storage units and wagons are not shown yet.
 
@@ -32,11 +33,11 @@ A pack on GitHub can check itself after every push. The [template](https://githu
 ```sh
 npm ci
 npm run build                      # dist/PackStudio
-npm test                           # needs the build and Chrome
+npm test                           # needs the build and Chrome, and Windows for the local server
 node check/run.mjs <pack folder>
 ```
 
-The build needs Node.js 22, the .NET 10 SDK and a clone of the mod in `../RimFactoryEvolved`, or its path in `MOD_PATH`. It takes the revision from `config.json`, or from `MOD_REVISION`. `MOD_SOURCE` names a folder with sources that are taken as they are.
+The build needs Node.js 22, the .NET 10 SDK a clone of the mod in `../RimFactoryEvolved`, or its path in `MOD_PATH`, and a clone of the [template](https://github.com/umanamente/rfe-pack-template) in `../rfe-pack-template`, or its path in `TEMPLATE_PATH`. New packs get their files for GitHub from the template. It takes the revision from `config.json`, or from `MOD_REVISION`. `MOD_SOURCE` names a folder with sources that are taken as they are.
 
 The [website](https://github.com/umanamente/rfe) uses the library from the file `library.tgz` of a release and adds its own scenes. A project gives the library a folder with C# scenes, and its class `Web.Scenes` opens a scene by name.
 

@@ -7,14 +7,17 @@ import { catalog, gameTextures } from '../library/build/game-code.mjs';
 import { build } from '../library/build/live.mjs';
 
 const root = resolve(import.meta.dirname, '..'), studio = join(root, 'studio'), cache = join(root, '.cache'), output = join(root, 'dist/PackStudio');
-const { mod: { path, revision } } = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8')), { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const { mod: { path, revision }, template } = JSON.parse(readFileSync(join(root, 'config.json'), 'utf8')), { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const { path: mod } = checkout({ repository: resolve(root, process.env.MOD_PATH ?? path), revision: process.env.MOD_REVISION ?? revision, cache: join(cache, 'mod') });
 rmSync(output, { recursive: true, force: true });
 const live = join(output, 'live'), page = join(live, 'studio');
-const made = await build({ mod, scenes: join(studio, 'game'), work: join(cache, 'studio'), output: live });
-for (const name of ['Start.cmd', 'server.ps1', 'README.txt']) cpSync(join(studio, name), join(output, name));
+const made = await build({ mod, scenes: join(studio, 'game'), work: join(cache, 'studio'), output: live, exact: true });
+for (const name of ['Start.cmd', 'server.ps1', 'packs.ps1', 'github.ps1', 'dialog.cs', 'README.txt']) cpSync(join(studio, name), join(output, name));
+// A new pack gets the files for GitHub from the template of packs. The pack itself is made by the mod.
+const example = resolve(root, process.env.TEMPLATE_PATH ?? template.path);
+for (const name of ['.github', '.gitignore', '.gitattributes', 'Art']) cpSync(join(example, name), join(output, 'project', name), { recursive: true });
 cpSync(join(studio, 'page'), page, { recursive: true });
-save(join(page, 'version.json'), JSON.stringify(version));
+save(join(page, 'version.json'), JSON.stringify({ version, game: /<li>([\d.]+)<\/li>/.exec(readFileSync(join(example, 'Mod/About/About.xml'), 'utf8'))[1] }));
 // It compiles changed shaders in the browser and draws texts with the fonts of the mod.
 cpSync(join(root, 'library/build/shaders.mjs'), join(page, 'shaders.js'));
 cpSync(join(mod, 'Core/Graphics/Fonts'), join(page, 'fonts'), { recursive: true });

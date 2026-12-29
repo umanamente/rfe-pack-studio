@@ -29,6 +29,7 @@
     "Core/Graphics/Code/AnimationKernel.cs",
     "Core/Graphics/Code/Skins/Layout",
     "Core/Graphics/Code/Skins/LookSides.cs",
+    "Core/Graphics/Code/Skins/PackMaker.cs",
     "Core/Graphics/Code/Skins/SkinCatalog.cs",
     "Core/Graphics/Code/Skins/SkinLayers.cs",
     "Core/Graphics/Code/Skins/SkinManager.cs",

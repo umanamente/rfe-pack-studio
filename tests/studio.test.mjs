@@ -1,8 +1,9 @@
 // Needs the built Pack Studio: npm run build. The server here answers like studio/server.ps1.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { basename, extname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import sharp from 'sharp';
 import { launch } from '../check/browser.mjs';
@@ -10,15 +11,32 @@ import { posix, walk } from '../library/build/files.mjs';
 import { pack, picture } from './packs.mjs';
 
 const live = resolve(import.meta.dirname, '../dist/PackStudio/live'), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm' };
-const machine = 'Skin/Machines/Recycler/', folder = pack({ [machine + 'smart_recycler.png']: await picture('red') });
+const machine = 'Skin/Machines/Recycler/', first = pack({ [machine + 'smart_recycler.png']: await picture('red') });
+let folder = first, github = { git: true, account: '', remote: '', changes: 0, pushed: false, checks: true, busy: false, problem: '' };
+const asked = [], looks = () => existsSync(join(folder, 'Skin/Machines')) ? readdirSync(join(folder, 'Skin/Machines')) : [];
 const server = createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).slice(1), send = (code, data = '', type = 'text/plain') => response.writeHead(code, { 'content-type': type }).end(data);
-  if (path === 'pack') return send(200, JSON.stringify({ path: folder, name: basename(folder), files: [...walk(join(folder, 'Skin'))].map(f => ({ path: posix(folder, f), size: statSync(f).size, time: Math.round(statSync(f).mtimeMs) })) }));
+  const body = request.method === 'GET' ? null : Buffer.concat(await Array.fromAsync(request)), json = value => send(200, JSON.stringify(value));
+  if (path === 'pack' && !folder) return json({ path: '' });
+  if (path === 'pack') return json({ path: folder, name: basename(folder), looks: looks(), files: [...walk(join(folder, 'Skin'))].map(f => ({ path: posix(folder, f), size: statSync(f).size, time: Math.round(statSync(f).mtimeMs) })) });
   if (path.startsWith('pack/')) {
     const file = join(folder, path.slice(5));
-    if (request.method === 'PUT') writeFileSync(file, Buffer.concat(await Array.fromAsync(request)));
-    if (request.method === 'DELETE') rmSync(file);
+    if (request.method === 'PUT' && path.endsWith('/')) mkdirSync(file, { recursive: true });
+    else if (request.method === 'PUT') { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, body); }
+    if (request.method === 'DELETE') rmSync(file, { recursive: true });
     return send(200, request.method === 'GET' ? readFileSync(file) : '');
+  }
+  if (path.startsWith('samples/')) { asked.push([path, body]); return send(200); }
+  if (['new', 'folder', 'places', 'show', 'github'].includes(path)) {
+    const wanted = body && JSON.parse(body);
+    if (wanted) asked.push([path, wanted]);
+    if (path === 'places') return json({ packs: 'C:\\Packs', game: 'C:\\Game\\Mods', account: '' });
+    if (path === 'folder') return json({ path: 'D:\\Mine' });
+    if (path === 'new') { folder = mkdtempSync(join(tmpdir(), 'new-')); for (const look of wanted.looks) mkdirSync(join(folder, 'Skin/Machines', look), { recursive: true }); return send(200); }
+    if (wanted?.do === 'account') github.account = wanted.account;
+    if (wanted?.do === 'exists') return json({ exists: wanted.repository === 'rfe-mine' });
+    if (wanted?.do === 'publish') Object.assign(github, { remote: 'https://github.com/tester/rfe-mine.git', pushed: true });
+    return path === 'github' ? json(github) : send(200);
   }
   const file = join(live, path.endsWith('/') ? path + 'index.html' : path);
   if (existsSync(file)) send(200, readFileSync(file), types[extname(file)] ?? 'application/octet-stream'); else send(404);
@@ -28,9 +46,11 @@ before(async () => {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   browser = await launch();
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-  await page.route('https://api.github.com/**', r => r.fulfill({ json: { tag_name: 'v99.0.0', html_url: 'https://github.com/x' } }));
+  await page.route('https://api.github.com/users/*', r => r.fulfill({ json: { login: 'tester', id: 7 } }));
+  await page.route('https://api.github.com/repos/**', r => r.fulfill({ json: { tag_name: 'v99.0.0', html_url: 'https://github.com/x' } }));
   await page.goto(`http://127.0.0.1:${server.address().port}/studio/`);
   await page.waitForSelector('body[data-ready]', { timeout: 60000 });
+  page.setDefaultTimeout(10000);
 });
 after(async () => { await browser.close(); server.close(); });
 const messages = () => page.locator('#messages li').allTextContents(), text = () => readFileSync(join(folder, machine, 'Machine.xml'), 'utf8');
@@ -50,6 +70,41 @@ test('a file that another program saves is read, and a mistake is explained unti
   await page.waitForFunction(() => !document.querySelector('#messages li'));
 });
 
+test('only the machines of the pack are listed, and more can be added and removed', async () => {
+  const names = () => page.locator('.machine button:first-child').allTextContents();
+  assert.equal((await names()).length, 1);
+  await page.click('#add');
+  const card = page.locator('.cards button').first(), title = await card.textContent();
+  await card.click();
+  await page.click('dialog button.main');
+  await page.waitForFunction(() => document.querySelectorAll('.machine').length === 2);
+  assert.ok((await names()).includes(title));
+  page.once('dialog', d => d.accept());
+  await page.locator('.machine', { hasText: title }).locator('.remove').click({ force: true });
+  await page.waitForFunction(() => document.querySelectorAll('.machine').length === 1);
+  assert.deepEqual(looks(), ['Recycler']);
+});
+
+test('the original pictures are saved beside the pack', async () => {
+  await page.click('text=Get the original pictures');
+  for (let i = 0; i < 100 && asked.at(-1)?.[0] !== 'show'; i++) await page.waitForTimeout(100);
+  assert.deepEqual(await messages(), []);
+  const saved = asked.find(([p]) => p === 'samples/Recycler/smart_recycler.png');
+  assert.equal((await sharp(saved[1]).metadata()).format, 'png');
+  assert.deepEqual(asked.at(-1), ['show', { look: 'Recycler', samples: true }]);
+});
+
+test('the button points to the window of Windows until it is closed', async () => {
+  let close;
+  await page.route('**/pack', async r => r.request().method() === 'POST' ? (await new Promise(done => close = done), r.fulfill({ json: { chosen: false } })) : r.fallback());
+  await page.click('#open');
+  assert.deepEqual([await page.locator('#open').textContent(), await page.locator('#open').isDisabled()], ['Choose the folder in the new window', true]);
+  close();
+  await page.waitForSelector('#open:not(:disabled)');
+  assert.equal(await page.locator('#open').textContent(), 'Open pack');
+  await page.unroute('**/pack');
+});
+
 test('a changed picture reaches the canvas', async () => {
   const share = async channel => {
     const { data, info } = await sharp(await page.locator('#stage').screenshot()).removeAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -65,4 +120,44 @@ test('a changed picture reaches the canvas', async () => {
   assert.ok(await share(2) > .1);
   assert.deepEqual(await messages(), []);
   assert.match(text(), /animation/);
+});
+
+test('without a pack the page offers to open or to create one, and a new pack goes on to GitHub', async () => {
+  folder = '';
+  await page.waitForSelector('body.none');
+  assert.equal(await page.locator('nav').isVisible() && await page.locator('#cover').isVisible(), true);
+  await page.click('text=Create a new pack');
+  const next = page.locator('dialog button.main').last();
+  assert.equal(await next.isDisabled(), true);
+  await page.locator('dialog input').first().fill('Copper Works');
+  await page.locator('dialog input').nth(1).fill('Tester');
+  await next.click();
+  await page.locator('.cards button').first().click();
+  await page.locator('.cards button').nth(1).click();
+  await next.click();
+  await page.click('text=Browse');
+  await page.waitForSelector('text=D:\\Mine\\CopperWorks');
+  await next.click();
+  await page.waitForSelector('text=Git is installed');
+  await page.fill('[aria-label="Your user name on GitHub"]', 'Tester');
+  await page.click('dialog button:text-is("Save")');
+  await page.waitForSelector('text=Your account on GitHub is tester');
+  await next.click();
+  await page.waitForSelector('.machine >> nth=1', { timeout: 30000 });
+  const wanted = asked.findLast(([p]) => p === 'new')[1];
+  assert.equal(wanted.looks.length, 2);
+  assert.equal(wanted.inGame, true);
+  assert.match(wanted.about, /<packageId>tester\.rfe\.copperworks<\/packageId>/);
+  assert.match(wanted.def, /<format>1<\/format>/);
+
+  await page.click('#publish');
+  await page.fill('[aria-label="Name of the repository"]', 'rfe-other');
+  await page.click('text=I created it');
+  await page.waitForSelector('text=GitHub shows no public repository');
+  await page.fill('[aria-label="Name of the repository"]', 'rfe-mine');
+  assert.match(await page.locator('text=Create the repository on GitHub').getAttribute('href'), /name=rfe-mine&.*visibility=public/);
+  await page.click('text=I created it');
+  await page.locator('dialog .content button', { hasText: /^Publish$/ }).click();
+  await page.waitForSelector('text=Your pack is on GitHub');
+  assert.deepEqual(asked.at(-1)[1], { do: 'publish', repository: 'rfe-mine', message: 'First version', id: 7 });
 });

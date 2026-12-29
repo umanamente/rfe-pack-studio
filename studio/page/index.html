@@ -8,12 +8,14 @@
   <h1>Pack Studio</h1>
   <span id="pack">No pack is open</span>
   <a id="update" target="_blank" rel="noopener" hidden></a>
-  <button id="open" class="main">Open pack folder</button>
+  <button id="publish" hidden>Publish</button>
+  <button id="new">New pack</button>
+  <button id="open">Open pack</button>
 </header>
 <main>
-  <nav id="machines" aria-label="Machines"></nav>
+  <nav aria-label="Machines"><button id="add" class="main">Add machines</button><div id="machines"></div></nav>
   <section id="view">
-    <div id="stage"><canvas id="canvas"></canvas><div id="box" hidden><i></i></div><p id="hint">Loading the machines…</p></div>
+    <div id="stage"><canvas id="canvas"></canvas><div id="box" hidden><i></i></div></div>
     <div class="controls">
       <button id="play" class="main">Pause</button>
       <input id="progress" type="range" min="0" max="100" step="1" value="0" aria-label="Progress">
@@ -31,6 +33,7 @@
     <div class="tabs" role="tablist"><button data-tab="pictures" role="tab">Pictures</button><button data-tab="layers" role="tab">Layers</button><button data-tab="xml" role="tab">Machine.xml</button></div>
     <div id="panel"></div>
   </aside>
+  <section id="cover"><p>Loading the machines…</p></section>
 </main>
 <script type="module" src="studio.js"></script>
 </html>

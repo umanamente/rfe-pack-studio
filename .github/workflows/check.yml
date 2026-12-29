@@ -31,6 +31,8 @@ jobs:
         run: echo "revision=$([ '${{ matrix.mod }}' = develop ] && echo develop || jq -r .mod.revision studio/config.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with: { repository: umanamente/rimfactory-evolved, ref: '${{ steps.mod.outputs.revision }}', path: RimFactoryEvolved, persist-credentials: false }
+      - uses: actions/checkout@v7
+        with: { repository: umanamente/rfe-pack-template, path: rfe-pack-template, persist-credentials: false }
       - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: studio/package-lock.json }
       - uses: actions/setup-dotnet@v6
@@ -51,3 +53,14 @@ jobs:
       - if: matrix.mod == 'pinned'
         uses: actions/upload-artifact@v7
         with: { name: files, path: 'studio/dist/*.*', retention-days: 7 }
+
+  # The local server uses the PowerShell and the dialogs of Windows.
+  server:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node --test tests/server.test.mjs

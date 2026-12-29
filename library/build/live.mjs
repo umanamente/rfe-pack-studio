@@ -15,9 +15,10 @@ const library = resolve(import.meta.dirname, '..'), game = join(library, 'game')
  * art: folder with more pictures for the scenes, or nothing. They get the names Site/...
  * work: folder for files between the steps. output: folder for the result.
  * change: may change the pictures of the mod in the given folder before they are packed.
+ * exact: keeps every pixel of the mod's pictures. The files get larger.
  * single: tells which pictures stay single files, because a page shows them without the player.
  */
-export async function build({ mod, scenes, art = null, work, output, change = () => {}, single = () => false }) {
+export async function build({ mod, scenes, art = null, work, output, change = () => {}, exact = false, single = () => false }) {
   work = resolve(work);
   const settings = await prepare(mod, scenes, work), arts = [join(game, 'Art'), ...(art ? [art] : [])];
   const published = join(work, 'published');
@@ -59,7 +60,7 @@ export async function build({ mod, scenes, art = null, work, output, change = ()
   for (const [path, file] of gameTextures(mod)) {
     const name = path.split('/').at(-1);
     if (new RegExp(`"(?:${path.split('/').slice(0, -1).join('/')}/)?${name.replace(/_(?:m|(?:north|east|south|west)m?)$/, '').replace(/\d$/, '\\d?')}"`).test(code))
-      await add(sharp(join(mod, file)), path, { quality: 92, alphaQuality: 95, smartSubsample: true });
+      await add(sharp(join(mod, file)), path, exact ? { lossless: true, exact: true } : { quality: 92, alphaQuality: 95, smartSubsample: true });
   }
   // Animals, goods and scenery are not part of the mod.
   for (const folder of arts) for (const file of walk(folder)) if (/\.(svg|png)$/.test(file)) await add(sharp(file, { density: 144 }), 'Site/' + posix(folder, file).replace(/\.\w+$/, ''), { quality: 90 });
