@@ -2,6 +2,6 @@
   "mod": {
     "path": "../RimFactoryEvolved",
     "repository": "https://github.com/umanamente/rimfactory-evolved",
-    "revision": "develop"
+    "revision": "2fe756d3a54035a55bb4cc4d79e919e245ff7354"
   }
 }
