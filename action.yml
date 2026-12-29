@@ -1,0 +1,24 @@
+name: Check a retexture pack for RimFactory Evolved
+description: Reads the pack with the code of the mod and names the files with mistakes.
+inputs:
+  pack:
+    description: The folder with About, Defs and Skin
+    default: .
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with: { node-version: 22 }
+    - name: Get the Pack Studio
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: |
+        npm ci --no-audit --no-fund
+        version=$(node -p "require('./package.json').version")
+        curl -fsSL --retry 3 -o studio.zip "https://github.com/umanamente/rfe-pack-studio/releases/download/v$version/PackStudio.zip"
+        unzip -q studio.zip -d dist
+    - name: Check the pack
+      shell: bash
+      env:
+        PACK: ${{ inputs.pack }}
+      run: node "$GITHUB_ACTION_PATH/check/run.mjs" "$PACK"

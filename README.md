@@ -1,0 +1,49 @@
+# Pack Studio for RimFactory Evolved
+
+Shows the machines of [RimFactory Evolved](https://github.com/umanamente/rimfactory-evolved) at work in a browser, with the code and the shaders of the mod.
+
+## For authors of retexture packs
+
+1. Download `PackStudio.zip` from the [latest release](https://github.com/umanamente/rfe-pack-studio/releases/latest) and unpack it outside your pack.
+2. Drop the folder of your pack on `Start.cmd`. The program needs Windows and a browser.
+3. Save a picture, a shader or a `Machine.xml` with any program. The machine shows it after a second, and a mistake is explained below the machine.
+
+The [guide](https://github.com/umanamente/rimfactory-evolved/blob/main/RetexturePacks/Guide.md) explains the files of a pack. Drills, belts, storage units and wagons are not shown yet.
+
+A pack on GitHub can check itself after every push. The [template](https://github.com/umanamente/rfe-pack-template) has this step already:
+
+```yaml
+- uses: umanamente/rfe-pack-studio@v1
+  with: { pack: Mod }
+```
+
+## For developers
+
+| Folder | Content |
+|---|---|
+| `library/game/` | Stand-ins for the classes of the game, the base of all scenes, and artwork. `sources.json` lists the files of the mod |
+| `library/player/` | The page's side: canvas, worker, WebGL |
+| `library/build/` | Compiles the machine code to WebAssembly, converts shaders, packs textures |
+| `studio/` | The program for authors: its scene, its page and the local server |
+| `check/` | The check of a pack |
+
+```sh
+npm ci
+npm run build                      # dist/PackStudio
+npm test                           # needs the build and Chrome
+node check/run.mjs <pack folder>
+```
+
+The build needs Node.js 22, the .NET 10 SDK and a clone of the mod in `../RimFactoryEvolved`, or its path in `MOD_PATH`. It takes the revision from `config.json`, or from `MOD_REVISION`. `MOD_SOURCE` names a folder with sources that are taken as they are.
+
+The [website](https://github.com/umanamente/rfe) uses the library from the file `library.tgz` of a release and adds its own scenes. A project gives the library a folder with C# scenes, and its class `Web.Scenes` opens a scene by name.
+
+New code of the mod can need new stand-ins. The daily check builds the library with the branch `develop` of the mod and fails when this happens.
+
+### Release
+
+1. Set the revision of the mod in `config.json` and the version in `package.json`.
+2. Push a tag with this version, such as `v1.2.0`. The workflow builds, tests and publishes it, and moves the tag `v1`.
+3. Set the new version in the website.
+
+Raise the first number only if packs that were all right before would fail the check.

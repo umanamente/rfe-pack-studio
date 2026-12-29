@@ -1,0 +1,53 @@
+name: Check the Pack Studio
+
+# Builds the program and tests it in Chrome: with the pinned revision of the mod, and with the newest one of its branch develop.
+# So a change of the mod that the library cannot follow is found before the release of the mod.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        mod: [pinned, develop]
+    # A release does not wait for the next version of the mod.
+    continue-on-error: ${{ matrix.mod == 'develop' && startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { path: studio, persist-credentials: false }
+      - id: mod
+        run: echo "revision=$([ '${{ matrix.mod }}' = develop ] && echo develop || jq -r .mod.revision studio/config.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with: { repository: umanamente/rimfactory-evolved, ref: '${{ steps.mod.outputs.revision }}', path: RimFactoryEvolved, persist-credentials: false }
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: studio/package-lock.json }
+      - uses: actions/setup-dotnet@v6
+        with: { dotnet-version: 10.0.x }
+      - run: npm ci
+        working-directory: studio
+      - run: npm run build
+        working-directory: studio
+        env: { MOD_REVISION: HEAD }
+      - run: npm test
+        working-directory: studio
+      # The program for the authors of packs, and the library for the website.
+      - if: matrix.mod == 'pinned'
+        working-directory: studio
+        run: |
+          (cd dist && zip -qr PackStudio.zip PackStudio)
+          mv "$(npm pack --silent)" dist/library.tgz
+      - if: matrix.mod == 'pinned'
+        uses: actions/upload-artifact@v7
+        with: { name: files, path: 'studio/dist/*.*', retention-days: 7 }

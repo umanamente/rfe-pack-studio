@@ -1,0 +1,31 @@
+name: Release
+
+# A tag such as v1.2.0 publishes this version. The tag v1 follows it, and the packs that check themselves with v1 get the new check.
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/check.yml
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: '[ "$GITHUB_REF_NAME" = "v$(jq -r .version package.json)" ]'
+      - uses: actions/download-artifact@v8
+        with: { name: files, path: files }
+      - run: gh release create "$GITHUB_REF_NAME" files/PackStudio.zip files/library.tgz --verify-tag --generate-notes
+      - run: |
+          git tag -f "${GITHUB_REF_NAME%%.*}"
+          git push -f origin "${GITHUB_REF_NAME%%.*}"

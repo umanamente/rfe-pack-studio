@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack Studio for RimFactory Evolved</title>
+<link rel="stylesheet" href="studio.css">
+<header>
+  <h1>Pack Studio</h1>
+  <span id="pack">No pack is open</span>
+  <a id="update" target="_blank" rel="noopener" hidden></a>
+  <button id="open" class="main">Open pack folder</button>
+</header>
+<main>
+  <nav id="machines" aria-label="Machines"></nav>
+  <section id="view">
+    <div id="stage"><canvas id="canvas"></canvas><div id="box" hidden><i></i></div><p id="hint">Loading the machines…</p></div>
+    <div class="controls">
+      <button id="play" class="main">Pause</button>
+      <input id="progress" type="range" min="0" max="100" step="1" value="0" aria-label="Progress">
+      <output id="share">0%</output>
+    </div>
+    <div class="controls">
+      <div id="states" class="chips" role="group" aria-label="State"></div>
+      <div id="sides" class="chips" role="group" aria-label="Side"></div>
+      <button id="product" type="button">Next product</button>
+      <label class="zoom">Zoom <input id="zoom" type="range" min="0" max="100" value="100"></label>
+    </div>
+    <ul id="messages" aria-live="polite"></ul>
+  </section>
+  <aside>
+    <div class="tabs" role="tablist"><button data-tab="pictures" role="tab">Pictures</button><button data-tab="layers" role="tab">Layers</button><button data-tab="xml" role="tab">Machine.xml</button></div>
+    <div id="panel"></div>
+  </aside>
+</main>
+<script type="module" src="studio.js"></script>
+</html>
