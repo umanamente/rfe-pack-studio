@@ -2,6 +2,8 @@
 
 Shows the machines of [RimFactory Evolved](https://github.com/umanamente/rimfactory-evolved) at work in a browser, with the code and the shaders of the mod.
 
+![Pack Studio with the Classic look: the list of machines, the basic assembler at work, and the layers of its Machine.xml](docs/pack-studio.png)
+
 ## For authors of retexture packs
 
 1. Download `PackStudio.zip` from the [latest release](https://github.com/umanamente/rfe-pack-studio/releases/latest) and unpack it outside your pack.
