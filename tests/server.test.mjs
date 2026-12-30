@@ -26,6 +26,9 @@ before(async () => {
   cpSync(resolve(import.meta.dirname, '../studio'), program, { recursive: true });
   mkdirSync(join(program, 'project/.github/workflows'), { recursive: true });
   writeFileSync(join(program, 'project/.gitignore'), 'Samples/\n');
+  mkdirSync(join(program, 'live/classic/Skin/Machines/Recycler'), { recursive: true });
+  writeFileSync(join(program, 'live/classic/Skin/Machines/Recycler/Machine.xml'), '<Machine/>');
+  writeFileSync(join(program, 'live/classic/LICENSE.txt'), 'MIT');
   execFileSync('git', ['init', '--bare', '-q', join(hub, 'tester/rfe-copper.git')]);
   server = (await start()).run;
 });
@@ -49,24 +52,27 @@ test('a new pack is a project for GitHub with the pack in Mod', { skip }, async 
   assert.equal(open.path, join(project, 'Mod'));
   assert.equal(open.name, 'Test');
   assert.deepEqual(open.looks.sort(), ['Recycler', 'SalI']);
-  assert.deepEqual(open.files, []);
+  assert.deepEqual(open.files.map(f => f.path), ['Skin/Machines/Recycler/Machine.xml']);
+  assert.equal(readFileSync(join(project, 'Mod/LICENSE-Classic-Look.txt'), 'utf8'), 'MIT');
   assert.equal(readFileSync(join(project, 'README.md'), 'utf8'), copper.readme);
   await assert.rejects(call('new', copper), /exists/);
   await assert.rejects(call('new', { ...copper, folder: '..' }), /not possible/);
 });
 
-test('files, machines and samples stay in their folders', { skip }, async () => {
+test('files and machines stay in their folders', { skip }, async () => {
   const project = join(copper.place, 'Copper');
   await ask('pack/Skin/Machines/Shredder/', { method: 'PUT' });
   await ask('pack/Skin/Machines/SalI/Machine.xml', { method: 'PUT', body: '<Machine/>' });
-  await ask('samples/SalI/sal.png', { method: 'PUT', body: 'x' });
-  assert.ok(existsSync(join(project, 'Samples/SalI/sal.png')));
+  const changed = 'Skin/Machines/Recycler/Machine.xml';
+  await ask('pack/' + changed, { method: 'PUT', body: '<Machine>1</Machine>' });
+  await ask('pack/Skin/Machines/Recycler/', { method: 'PUT' });
+  assert.equal(readFileSync(join(project, 'Mod', changed), 'utf8'), '<Machine>1</Machine>');
+  await ask('pack/' + changed, { method: 'DELETE' });
   const { files: [file, ...more], looks } = await call('pack');
   assert.deepEqual([file.path, file.size, more.length, looks.length], ['Skin/Machines/SalI/Machine.xml', 10, 0, 3]);
   await ask('pack/Skin/Machines/Shredder/', { method: 'DELETE' });
   assert.ok(!existsSync(join(project, 'Mod/Skin/Machines/Shredder')));
   for (const path of ['pack/About/About.xml', 'pack/Skin/x.exe', 'pack/Skin/%2e%2e%5cAbout%5cAbout.xml', 'pack/Skin/Machines/']) await assert.rejects(ask(path, { method: 'DELETE' }), /not a file of a pack/);
-  await assert.rejects(ask('samples/..%5c..%5cx.png', { method: 'PUT', body: 'x' }), /not a sample|Forbidden/);
 });
 
 test('a pack is found by its project too, and a wrong folder changes nothing', { skip }, async () => {
@@ -89,7 +95,7 @@ test('Git publishes the pack and its changes', { skip }, async () => {
   let state = await wait();
   assert.deepEqual([state.problem, state.pushed, state.changes, state.remote], ['', true, 0, 'https://github.com/tester/rfe-copper.git']);
   assert.equal(git('log', '-1', '--format=%an %ae'), 'tester 7+tester@users.noreply.github.com');
-  assert.deepEqual(git('ls-files').split('\n'), ['.gitignore', 'Mod/About/About.xml', 'Mod/Defs/Pack.xml', 'Mod/Skin/Machines/SalI/Machine.xml', 'README.md']);
+  assert.deepEqual(git('ls-files').split('\n'), ['.gitignore', 'Mod/About/About.xml', 'Mod/Defs/Pack.xml', 'Mod/LICENSE-Classic-Look.txt', 'Mod/Skin/Machines/SalI/Machine.xml', 'README.md']);
   writeFileSync(join(project, 'Mod/Skin/Machines/SalI/Machine.xml'), '<Machine></Machine>');
   assert.equal((await call('github')).changes, 1);
   // A failed push explains itself, and the next one sends everything.

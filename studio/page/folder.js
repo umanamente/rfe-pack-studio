@@ -10,7 +10,13 @@ export async function call(route, body) {
   const text = await (await ask('/' + route, body ? { method: 'POST', body: JSON.stringify(body) } : {})).text();
   return text ? JSON.parse(text) : null;
 }
-export const sample = (path, data) => ask('/samples/' + path, { method: 'PUT', body: data });
+
+/** The files of the pack Classic Look, such as Recycler/Machine.xml. A machine that joins a pack starts with them. */
+const classics = new Set(await (await fetch('../classic/files.json')).json());
+/** The address of a file of Classic Look, or nothing. */
+export const classic = path => classics.has(path) ? '../classic/Skin/Machines/' + path : null;
+/** The names of a machine and of the parts that it shares with others, as far as Classic Look changes them. */
+export const withParts = machine => [machine.name, ...machine.shared.map(s => s.name).filter(name => [...classics].some(f => f.startsWith(name + '/')))];
 
 export class PackFolder {
   /** `keep` receives new and changed files, `drop` the paths of removed ones. */
@@ -46,7 +52,7 @@ export class PackFolder {
   /** Names of the files directly in a folder. */
   names(folder) { return [...this.known.keys()].filter(p => p.startsWith(folder + '/') && !p.slice(folder.length + 1).includes('/')).map(p => p.slice(folder.length + 1)).sort(); }
   write(path, data) { return ask('/pack/' + path, { method: 'PUT', body: data }); }
-  /** A machine belongs to the pack if it has a folder, even an empty one. */
+  /** A machine belongs to the pack if it has a folder. The server puts the files of Classic Look into a new one. */
   add(look) { return ask(`/pack/Skin/Machines/${look}/`, { method: 'PUT' }); }
   removeLook(look) { return ask(`/pack/Skin/Machines/${look}/`, { method: 'DELETE' }); }
   remove(path) { return ask('/pack/' + path, { method: 'DELETE' }); }

@@ -1,5 +1,5 @@
 // The way to a new pack: its name, its machines, its folder and GitHub.
-import { call } from './folder.js';
+import { call, classic, withParts } from './folder.js';
 import { make } from './layers.js';
 import { account, git } from './publish.js';
 
@@ -42,13 +42,12 @@ export function steps(all, last, finish) {
 }
 
 /** Cards of machines by group. The names of the chosen ones are kept in `chosen`. */
-function cards(machines, original, chosen, changed) {
+function cards(machines, chosen, changed) {
   return [...Map.groupBy(machines, m => m.group)].flatMap(([group, all]) => {
     const every = make('button', { type: 'button', on: { click: () => { const on = !all.every(m => chosen.has(m.name)); for (const m of all) chosen[on ? 'add' : 'delete'](m.name); mark(); } } });
     const buttons = all.map(m => {
-      const image = make('img', { alt: '' });
-      original(m.picture).then(url => { image.src = url; });
-      return make('button', { type: 'button', on: { click: () => { chosen.has(m.name) ? chosen.delete(m.name) : chosen.add(m.name); mark(); } } }, image, m.title);
+      const src = [m.picture, ...m.textures].map(t => classic(`${m.name}/${t.split('/').at(-1)}.png`)).find(Boolean) ?? '';
+      return make('button', { type: 'button', on: { click: () => { chosen.has(m.name) ? chosen.delete(m.name) : chosen.add(m.name); mark(); } } }, make('img', { alt: '', src }), m.title);
     });
     const mark = () => {
       buttons.forEach((b, i) => { b.ariaPressed = String(chosen.has(all[i].name)); });
@@ -59,25 +58,25 @@ function cards(machines, original, chosen, changed) {
     return [make('div', { className: 'group' }, make('h3', { textContent: group }), every), make('div', { className: 'cards' }, ...buttons)];
   });
 }
-const note = 'Drills, belts, storage units and wagons are not shown here yet. For them, add the folders by hand as the guide of the mod explains.';
+const note = 'Drills, belts, storage units and wagons are not shown here yet. For them, copy their folders from live\\classic\\Skin\\Machines in the folder of this program to Skin\\Machines in your pack.';
 
 /** Returns the names of the machines to add. */
-export async function chooseMachines(machines, original) {
+export async function chooseMachines(machines) {
   const chosen = new Set();
-  return await steps([{ title: 'Add machines', ready: () => chosen.size > 0, content: update => [...cards(machines, original, chosen, update), make('p', { className: 'soft', textContent: note })] }], 'Add', async () => [...chosen]) ?? [];
+  return await steps([{ title: 'Add machines', ready: () => chosen.size > 0, content: update => [...cards(machines, chosen, update), make('p', { className: 'soft', textContent: note })] }], 'Add', async () => [...chosen]) ?? [];
 }
 
 const field = (title, ...children) => make('label', { className: 'field' }, make('span', { textContent: title }), ...children);
 
 /** Makes the folder of a new pack. `files` returns the files that the mod writes for a name and an author. */
-export async function newPack({ machines, original, files }) {
+export async function newPack({ machines, files }) {
   const places = await call('places'), chosen = new Set();
   const wanted = { name: '', author: places.account, place: places.packs, inGame: Boolean(places.game) };
   const input = (name, update, more = {}) => make('input', { value: wanted[name], spellcheck: false, ...more, on: { input: e => { wanted[name] = e.target.value; update(); } } });
   return steps([
     { title: 'Name your pack', ready: () => wanted.name.trim() && wanted.author.trim(), content: update => [
       field('Name of the pack, as players see it', input('name', update, { placeholder: 'Copper Works', maxLength: 60 })), field('Your name or nickname', input('author', update, { maxLength: 60 }))] },
-    { title: 'Choose the machines', ready: () => chosen.size > 0, content: update => [make('p', { className: 'soft', textContent: 'Choose what you want to change. You can add and remove machines later.' }), ...cards(machines, original, chosen, update), make('p', { className: 'soft', textContent: note })] },
+    { title: 'Choose the machines', ready: () => chosen.size > 0, content: update => [make('p', { className: 'soft', textContent: 'Choose what you want to change. Each machine starts with the pictures of the pack Classic Look, and you change them. You can add and remove machines later.' }), ...cards(machines, chosen, update), make('p', { className: 'soft', textContent: note })] },
     { title: 'Choose a place', ready: () => wanted.place.trim(), content: update => {
       const { folder } = files(wanted.name, wanted.author), path = make('b'), place = input('place', () => { show(); update(); });
       const show = () => { path.textContent = `${wanted.place.trim().replace(/[\\/]+$/, '')}\\${folder}`; };
@@ -101,8 +100,8 @@ export async function newPack({ machines, original, files }) {
     } },
   ], 'Create the pack', async () => {
     const { folder, about, def } = files(wanted.name, wanted.author), name = wanted.name.trim();
-    const readme = `# ${name}\n\nA retexture pack for [RimFactory Evolved](https://github.com/umanamente/rimfactory-evolved) by ${wanted.author.trim()}.\n\n| Folder | Content |\n|---|---|\n| \`Mod/\` | The pack. Only this folder goes to the game and to Steam |\n| \`Art/\` | Sources of the pictures |\n`;
-    await call('new', { ...wanted, folder, about, def, readme, looks: [...chosen] });
+    const readme = `# ${name}\n\nA retexture pack for [RimFactory Evolved](https://github.com/umanamente/rimfactory-evolved) by ${wanted.author.trim()}.\n\n| Folder | Content |\n|---|---|\n| \`Mod/\` | The pack. Only this folder goes to the game and to Steam |\n| \`Art/\` | Sources of the pictures |\n\nThe pack started from [Classic Look](https://github.com/umanamente/rfe-classic-look), MIT License, see \`Mod/LICENSE-Classic-Look.txt\`.\n`;
+    await call('new', { ...wanted, folder, about, def, readme, looks: [...new Set(machines.filter(m => chosen.has(m.name)).flatMap(withParts))] });
     return true;
   });
 }

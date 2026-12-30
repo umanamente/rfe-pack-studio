@@ -42,22 +42,18 @@ function Choose-Folder([string]$title, [string]$start) {
     $front.Activate()
     try { [FolderDialog]::Show($front.Handle, $title, $start) } finally { $front.Dispose() }
 }
-# The original pictures. A pack must not contain them, so they lie outside of it: in the project, or where the game keeps the samples of the packs it makes.
-function Samples {
-    $pack = Setting 'pack'
-    $project = Project
-    if ($project -ne $pack) { Join-Path $project 'Samples' }
-    else { Join-Path $env:USERPROFILE "AppData\LocalLow\Ludeon Studios\RimWorld by Ludeon Studios\RimFactory Evolved\Retexture samples\$([IO.Path]::GetFileName($pack))" }
+# A machine starts with the files of the pack Classic Look. Their license goes with them. A machine that has files already keeps them.
+function Add-Look([string]$pack, [string]$look) {
+    $folder = Join-Path $pack "Skin\Machines\$look"
+    [void][IO.Directory]::CreateDirectory($folder)
+    $classic = Join-Path $PSScriptRoot 'live\classic'
+    $start = Join-Path $classic "Skin\Machines\$look"
+    if ([IO.Directory]::GetFileSystemEntries($folder).Length -or -not [IO.Directory]::Exists($start)) { return }
+    Copy-Item (Join-Path $start '*') $folder
+    Copy-Item (Join-Path $classic 'LICENSE.txt') (Join-Path $pack 'LICENSE-Classic-Look.txt') -Force
 }
-function Save-Sample([string]$path, [IO.Stream]$picture) {
-    $file = Inside (Samples) $path
-    if (-not $file -or [IO.Path]::GetExtension($file) -ne '.png') { throw "$path is not a sample." }
-    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))
-    $target = [IO.File]::Create($file)
-    try { $picture.CopyTo($target) } finally { $target.Dispose() }
-}
-function Show-Folder([string]$look, [bool]$original) {
-    $folder = Inside $(if ($original) { Samples } else { Join-Path (Setting 'pack') 'Skin\Machines' }) $look
+function Show-Folder([string]$look) {
+    $folder = Inside (Join-Path (Setting 'pack') 'Skin\Machines') $look
     if ($folder) { [void][IO.Directory]::CreateDirectory($folder); Start-Process explorer.exe "`"$folder`"" }
 }
 function Recycle([string]$folder) {
@@ -84,7 +80,7 @@ function New-Pack($wanted) {
     $mod = Join-Path $project 'Mod'
     $text = New-Object Text.UTF8Encoding($false)
     foreach ($name in 'About', 'Defs', 'Skin\Machines') { [void][IO.Directory]::CreateDirectory((Join-Path $mod $name)) }
-    foreach ($look in $wanted.looks) { [void][IO.Directory]::CreateDirectory((Join-Path $mod "Skin\Machines\$look")) }
+    foreach ($look in $wanted.looks) { Add-Look $mod $look }
     [IO.File]::WriteAllText((Join-Path $mod 'About\About.xml'), $wanted.about, $text)
     [IO.File]::WriteAllText((Join-Path $mod 'Defs\Pack.xml'), $wanted.def, $text)
     Copy-Item (Join-Path $PSScriptRoot 'project\*') $project -Recurse -Force

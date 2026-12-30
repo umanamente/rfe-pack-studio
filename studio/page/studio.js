@@ -1,5 +1,5 @@
 // The page for authors of retexture packs. The machines, the reading of the pack and all messages about it are the mod's own code.
-import { PackFolder, call, sample } from './folder.js';
+import { PackFolder, call, classic, withParts } from './folder.js';
 import { Layout, form, make } from './layers.js';
 import { FONTS, explain, player } from './player.js';
 import { publish } from './publish.js';
@@ -101,29 +101,27 @@ function cover() {
     : empty ? [make('h2', { textContent: 'This pack has no machines to show yet' }),
       make('p', { textContent: others ? `It changes ${others} other machines, such as drills, belts, storage units and wagons. The Pack Studio cannot show them yet.` : 'Choose the machines that you want to change. You can add and remove them at any time.' }), button('Add machines', add, 'main')] : []);
 }
-const create = act(async () => { if (await newPack({ machines, original, files: (name, author) => JSON.parse(scene.web.Studio.NewPack(name, author, version.game)) })) location.reload(); });
+const create = act(async () => { if (await newPack({ machines, files: (name, author) => JSON.parse(scene.web.Studio.NewPack(name, author, version.game)) })) location.reload(); });
 const add = act(async () => {
-  const names = await chooseMachines(machines.filter(m => !mine().includes(m)), original);
-  for (const name of names) await folder.add(name);
+  const names = await chooseMachines(machines.filter(m => !mine().includes(m)));
+  for (const name of new Set(machines.filter(m => names.includes(m.name)).flatMap(withParts))) await folder.add(name);
   if (names.length) { await watch(); await show(machines.find(m => m.name === names[0])); cover(); }
 });
 const removeMachine = act(async m => {
   const files = own(m.name).length;
   if (!confirm(`Remove ${m.title} from the pack?` + (files ? ` Its folder with ${files} ${files === 1 ? 'file' : 'files'} goes to the Recycle Bin.` : ''))) return;
-  await folder.removeLook(m.name);
+  // Parts that no other machine of the pack uses go too.
+  const kept = new Set(mine().filter(o => o !== m).flatMap(o => o.shared.map(s => s.name)));
+  for (const name of [m.name, ...m.shared.map(s => s.name).filter(name => folder.looks.includes(name) && !kept.has(name))]) await folder.removeLook(name);
   await watch();
   if (m === machine && mine().length) await show(mine()[0]);
   cover();
 });
-/** Puts the original pictures of the machine beside the pack and shows them in the Explorer. */
-const samples = act(async () => {
-  for (const look of [machine, ...machine.shared]) for (const path of look.textures) await sample(`${look.name}/${file(path)}.png`, await png(await (await fetch(await original(path))).blob()));
-  await call('show', { look: machine.name, samples: true });
-});
-let looking = false;
-/** Shows what other programs saved in the folder. */
-async function watch() {
-  if (!folder?.path || looking) return;
+let looking = false, looked = Promise.resolve();
+/** Shows what changed in the folder. One look follows another, so a change of the page is seen when its look ends. */
+const watch = () => looked = looked.then(look);
+async function look() {
+  if (!folder?.path) return;
   looking = true;
   try {
     const before = new Map([...folder.known].map(([path, f]) => [path, f.stamp]));
@@ -180,23 +178,28 @@ async function png(source, like) {
 }
 const ask = (accept, take) => () => { const i = make('input', { type: 'file', accept, on: { change: () => take(i.files[0]) } }); i.click(); };
 
-function picture(name, path, look) {
+/** Puts the file of Classic Look into the pack. */
+const useClassic = (name, look) => {
+  const url = classic(`${look}/${name}`);
+  return url && make('button', { textContent: 'Use Classic', on: { click: act(async () => save(skin(name, look), await (await fetch(url)).blob())) } });
+};
+function picture(name, path, look = machine.name) {
   const target = skin(name + '.png', look), mine = folder?.read(target), image = make('img', { alt: '' });
   if (mine) image.src = thumb(target); else original(path).then(u => { image.src = u; });
   const replace = act(async source => save(target, await png(source, path && await original(path))));
   const card = make('div', { className: 'picture', on: {
     dragover: e => { e.preventDefault(); card.classList.add('over'); }, dragleave: () => card.classList.remove('over'),
     drop: e => { e.preventDefault(); card.classList.remove('over'); if (e.dataTransfer.files[0]) replace(e.dataTransfer.files[0]); } } },
-  image, make('b', { textContent: name }, make('small', { textContent: !path ? 'Extra picture for layers' : mine ? 'From your pack' : 'Original' })),
+  image, make('b', { textContent: name }, make('small', { textContent: !path ? 'Extra picture for layers' : mine ? 'From your pack' : 'From RimFactory Evolved' })),
   make('div', { className: 'actions' }, make('button', { textContent: 'Replace', on: { click: ask('image/*', replace) } }),
-    mine ? make('button', { textContent: path ? 'Use original' : 'Delete', on: { click: () => drop(target) } }) : null));
+    useClassic(name + '.png', look), mine ? make('button', { textContent: 'Delete', on: { click: () => drop(target) } }) : null));
   return card;
 }
 /** A shader of the mod. Its author changes a copy with any text editor, and the machine shows each saved version. */
-function shader(name, look) {
+function shader(name, look = machine.name) {
   const target = skin(name + '.frag.glsl', look), mine = folder?.read(target), source = scene.renderer.shaders.programs.find(p => p.defName === name)?.fragment;
-  return make('div', { className: 'picture shader' }, make('b', { textContent: name }, make('small', { textContent: mine ? 'From your pack. Edit it with any text editor' : 'Original' })), make('div', { className: 'actions' },
-    mine ? make('button', { textContent: 'Use original', on: { click: () => drop(target) } }) : make('button', { textContent: 'Copy to the pack', disabled: !source, on: { click: act(() => save(target, new TextEncoder().encode(code[source]))) } })));
+  return make('div', { className: 'picture shader' }, make('b', { textContent: name }, make('small', { textContent: mine ? 'From your pack. Edit it with any text editor' : 'From RimFactory Evolved' })), make('div', { className: 'actions' },
+    useClassic(name + '.frag.glsl', look), mine ? make('button', { textContent: 'Delete', on: { click: () => drop(target) } }) : make('button', { textContent: 'Copy to the pack', disabled: !source, on: { click: act(() => save(target, new TextEncoder().encode(code[source]))) } })));
 }
 const extras = () => own(machine.name).filter(n => /\.png$/i.test(n)).map(n => n.slice(0, -4)).filter(n => !machine.textures.some(t => file(t) === n));
 const addPicture = act(async source => save(skin(source.name.replace(/\.\w+$/, '').replace(/[^\w-]+/g, '_') + '.png'), await png(source)));
@@ -207,13 +210,17 @@ const addFont = act(async source => {
 });
 
 const panels = {
-  pictures: () => [
-    make('p', { className: 'note', textContent: 'Drop a picture on a card, or save it into the pack folder from any program. The machine shows it at once.' }),
-    make('div', { className: 'actions' }, button('Open the folder', act(() => call('show', { look: machine.name }))), button('Get the original pictures', samples)),
-    ...machine.textures.map(t => picture(file(t), t)), make('h3', { textContent: 'Extra pictures for layers' }), ...extras().map(n => picture(n)),
-    make('button', { textContent: 'Add a picture', on: { click: ask('image/*', addPicture) } }),
-    ...[machine, ...machine.shared].flatMap(l => [l !== machine && make('h3', { textContent: `${l.name}, shared with other machines` }), ...l === machine ? [] : l.textures.map(t => picture(file(t), t, l.name)), ...l.shaders.map(s => shader(s, l.name))]),
-  ],
+  pictures() {
+    const { drawn = [], others = [] } = Object.groupBy(machine.textures, t => folder?.read(skin(file(t) + '.png')) || classic(`${machine.name}/${file(t)}.png`) ? 'drawn' : 'others');
+    return [
+      make('p', { className: 'note', textContent: 'Drop a picture on a card, or save it into the pack folder from any program. The machine shows it at once.' }),
+      make('div', { className: 'actions' }, button('Open the folder', act(() => call('show', { look: machine.name })))),
+      ...drawn.map(t => picture(file(t), t)), make('h3', { textContent: 'Extra pictures for layers' }), ...extras().map(n => picture(n)),
+      make('button', { textContent: 'Add a picture', on: { click: ask('image/*', addPicture) } }),
+      ...others.length ? [make('h3', { textContent: 'Not changed by the pack' }), make('p', { className: 'note', textContent: 'The machine uses these pictures of RimFactory Evolved, unless Machine.xml hides them.' }), ...others.map(t => picture(file(t), t))] : [],
+      ...[machine, ...machine.shared].flatMap(l => [l !== machine && make('h3', { textContent: `${l.name}, shared with other machines` }), ...l === machine ? [] : l.textures.map(t => picture(file(t), t, l.name)), ...l.shaders.map(s => shader(s, l.name))]),
+    ];
+  },
   layers() {
     if (layout.broken) return [make('p', { className: 'note', textContent: 'Machine.xml has a mistake. Correct it on the Machine.xml tab.' })];
     const layers = layout.layers, layer = layers[chosen], values = format.values.filter(v => machine.values.includes(v.with));
@@ -299,7 +306,7 @@ const start = act(async () => {
   await show(machines.find(m => m.name === 'UniversalAssembler') ?? machines[0]);
   new ResizeObserver(() => { scene.resize(...measure()); box(); }).observe(canvas);
   await open();
-  setInterval(() => { if (!document.hidden) watch(); }, 1000);
+  setInterval(() => { if (!document.hidden && !looking) watch(); }, 1000);
   document.body.dataset.ready = 'true';
 });
 const choose = act(async e => {

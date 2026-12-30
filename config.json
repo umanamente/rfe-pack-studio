@@ -7,5 +7,9 @@
   "template": {
     "path": "../rfe-pack-template",
     "repository": "https://github.com/umanamente/rfe-pack-template"
+  },
+  "classic": {
+    "path": "../rfe-classic-look",
+    "repository": "https://github.com/umanamente/rfe-classic-look"
   }
 }

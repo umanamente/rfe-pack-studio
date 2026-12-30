@@ -1,6 +1,6 @@
 // Needs the built Pack Studio: npm run build. The server here answers like studio/server.ps1.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { basename, dirname, extname, join, resolve } from 'node:path';
@@ -14,6 +14,7 @@ const live = resolve(import.meta.dirname, '../dist/PackStudio/live'), types = { 
 const machine = 'Skin/Machines/Recycler/', first = pack({ [machine + 'smart_recycler.png']: await picture('red') });
 let folder = first, github = { git: true, account: '', remote: '', changes: 0, pushed: false, checks: true, busy: false, problem: '' };
 const asked = [], looks = () => existsSync(join(folder, 'Skin/Machines')) ? readdirSync(join(folder, 'Skin/Machines')) : [];
+const start = join(live, 'classic/Skin/Machines'), addLook = look => { const to = join(folder, 'Skin/Machines', look); mkdirSync(to, { recursive: true }); if (!readdirSync(to).length && existsSync(join(start, look))) cpSync(join(start, look), to, { recursive: true }); };
 const server = createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).slice(1), send = (code, data = '', type = 'text/plain') => response.writeHead(code, { 'content-type': type }).end(data);
   const body = request.method === 'GET' ? null : Buffer.concat(await Array.fromAsync(request)), json = value => send(200, JSON.stringify(value));
@@ -21,18 +22,18 @@ const server = createServer(async (request, response) => {
   if (path === 'pack') return json({ path: folder, name: basename(folder), looks: looks(), files: [...walk(join(folder, 'Skin'))].map(f => ({ path: posix(folder, f), size: statSync(f).size, time: Math.round(statSync(f).mtimeMs) })) });
   if (path.startsWith('pack/')) {
     const file = join(folder, path.slice(5));
-    if (request.method === 'PUT' && path.endsWith('/')) mkdirSync(file, { recursive: true });
+    if (request.method === 'PUT' && path.endsWith('/')) addLook(basename(file));
     else if (request.method === 'PUT') { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file, body); }
     if (request.method === 'DELETE') rmSync(file, { recursive: true });
+    if (request.method === 'GET' && !existsSync(file)) return send(404);
     return send(200, request.method === 'GET' ? readFileSync(file) : '');
   }
-  if (path.startsWith('samples/')) { asked.push([path, body]); return send(200); }
   if (['new', 'folder', 'places', 'show', 'github'].includes(path)) {
     const wanted = body && JSON.parse(body);
     if (wanted) asked.push([path, wanted]);
     if (path === 'places') return json({ packs: 'C:\\Packs', game: 'C:\\Game\\Mods', account: '' });
     if (path === 'folder') return json({ path: 'D:\\Mine' });
-    if (path === 'new') { folder = mkdtempSync(join(tmpdir(), 'new-')); for (const look of wanted.looks) mkdirSync(join(folder, 'Skin/Machines', look), { recursive: true }); return send(200); }
+    if (path === 'new') { folder = mkdtempSync(join(tmpdir(), 'new-')); for (const look of wanted.looks) addLook(look); return send(200); }
     if (wanted?.do === 'account') github.account = wanted.account;
     if (wanted?.do === 'exists') return json({ exists: wanted.repository === 'rfe-mine' });
     if (wanted?.do === 'publish') Object.assign(github, { remote: 'https://github.com/tester/rfe-mine.git', pushed: true });
@@ -85,13 +86,30 @@ test('only the machines of the pack are listed, and more can be added and remove
   assert.deepEqual(looks(), ['Recycler']);
 });
 
-test('the original pictures are saved beside the pack', async () => {
-  await page.click('text=Get the original pictures');
-  for (let i = 0; i < 100 && asked.at(-1)?.[0] !== 'show'; i++) await page.waitForTimeout(100);
+test('a picture goes back to Classic Look', async () => {
+  const file = join(folder, machine, 'smart_recycler.png'), red = readFileSync(file);
+  await page.locator('.picture', { hasText: 'smart_recycler' }).first().locator('text=Use Classic').click();
+  const wanted = readFileSync(join(start, 'Recycler/smart_recycler.png'));
+  for (let i = 0; i < 100 && !readFileSync(file).equals(wanted); i++) await page.waitForTimeout(100);
+  assert.ok(readFileSync(file).equals(wanted));
   assert.deepEqual(await messages(), []);
-  const saved = asked.find(([p]) => p === 'samples/Recycler/smart_recycler.png');
-  assert.equal((await sharp(saved[1]).metadata()).format, 'png');
-  assert.deepEqual(asked.at(-1), ['show', { look: 'Recycler', samples: true }]);
+  writeFileSync(file, red);
+  utimesSync(file, 2500, 2500);
+  await page.waitForTimeout(2500);
+});
+
+test('fish farms bring the tank that they share, and take it with them', async () => {
+  await page.click('#add');
+  await page.locator('.cards button').filter({ hasText: /fish|aqua/i }).first().click();
+  await page.click('dialog button.main');
+  await page.waitForFunction(() => document.querySelectorAll('.machine').length === 2);
+  assert.ok(looks().includes('AquacultureParts'));
+  assert.ok(existsSync(join(folder, 'Skin/Machines/AquacultureParts/RFE_Aquaculture.frag.glsl')));
+  assert.deepEqual(await messages(), []);
+  page.once('dialog', d => d.accept());
+  await page.locator('.machine').filter({ hasNotText: 'ecycler' }).first().locator('.remove').click({ force: true });
+  await page.waitForFunction(() => document.querySelectorAll('.machine').length === 1);
+  assert.deepEqual(looks(), ['Recycler']);
 });
 
 test('the button points to the window of Windows until it is closed', async () => {
@@ -145,7 +163,9 @@ test('without a pack the page offers to open or to create one, and a new pack go
   await next.click();
   await page.waitForSelector('.machine >> nth=1', { timeout: 30000 });
   const wanted = asked.findLast(([p]) => p === 'new')[1];
-  assert.equal(wanted.looks.length, 2);
+  assert.deepEqual(wanted.looks, ['AquacultureI', 'AquacultureParts', 'AquacultureII']);
+  assert.deepEqual(await messages(), []);
+  assert.ok(looks().every(look => readdirSync(join(folder, 'Skin/Machines', look)).length));
   assert.equal(wanted.inGame, true);
   assert.match(wanted.about, /<packageId>tester\.rfe\.copperworks<\/packageId>/);
   assert.match(wanted.def, /<format>1<\/format>/);

@@ -34,8 +34,9 @@ function Serve-Pack($context, [string]$path) {
     switch ($method) {
         'GET' { if ([IO.File]::Exists($file)) { Send $context 200 ([IO.File]::ReadAllBytes($file)) 'application/octet-stream' } else { Say $context 404 "There is no file $path." } }
         'PUT' {
-            [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))
-            if (-not $look) {
+            if ($look) { Add-Look $folder ($path.Split('/')[2]) }
+            else {
+                [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))
                 $data = New-Object IO.MemoryStream
                 $context.Request.InputStream.CopyTo($data)
                 [IO.File]::WriteAllBytes($file, $data.ToArray())
@@ -49,7 +50,7 @@ function Serve-Pack($context, [string]$path) {
 function Serve($context) {
     $request = $context.Request
     $path = [Uri]::UnescapeDataString($request.Url.AbsolutePath)
-    if ($path -match '^/(pack|new|folder|places|samples|show|github)(?:/|$)') {
+    if ($path -match '^/(pack|new|folder|places|show|github)(?:/|$)') {
         # Another website cannot send this header, so it cannot reach the pack.
         if ($request.Headers['X-Pack-Studio'] -ne '1') { Say $context 403 'Only the Pack Studio can read the pack.'; return }
         switch ($Matches[1]) {
@@ -57,8 +58,7 @@ function Serve($context) {
             'new' { New-Pack (Body $context); Say $context 200 '' }
             'folder' { $ask = Body $context; Answer $context @{ path = "$(Choose-Folder 'Choose where to keep the pack' $ask.start)" } }
             'places' { Answer $context (Places) }
-            'samples' { Save-Sample $path.Substring(9) $context.Request.InputStream; Say $context 200 '' }
-            'show' { $ask = Body $context; Show-Folder $ask.look ([bool]$ask.samples); Say $context 200 '' }
+            'show' { Show-Folder (Body $context).look; Say $context 200 '' }
             'github' { Answer $context $(if ($request.HttpMethod -eq 'GET') { GitHub-State } else { GitHub-Do (Body $context) }) }
         }
     }
