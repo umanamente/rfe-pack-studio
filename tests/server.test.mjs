@@ -1,13 +1,13 @@
 // The local server with a page that is only simulated. It needs Windows and Git. Git writes into a folder instead of GitHub.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
 import { about, def, pack } from './packs.mjs';
 
-const skip = process.platform !== 'win32' && 'only on Windows', base = mkdtempSync(join(tmpdir(), 'studio-')), program = join(base, 'program'), hub = join(base, 'hub'), port = 8179;
+const skip = process.platform !== 'win32' && 'only on Windows', base = realpathSync.native(mkdtempSync(join(tmpdir(), 'studio-'))), program = join(base, 'program'), hub = join(base, 'hub'), port = 8179;
 const ask = async (path, options = {}) => {
   const answer = await fetch(`http://localhost:${port}/${path}`, { ...options, headers: { 'X-Pack-Studio': '1' } }), text = await answer.text();
   if (!answer.ok) throw Error(text);
@@ -76,7 +76,7 @@ test('files and machines stay in their folders', { skip }, async () => {
 });
 
 test('a pack is found by its project too, and a wrong folder changes nothing', { skip }, async () => {
-  const other = pack({ 'Skin/Machines/SalI/Machine.xml': '<Machine/>' });
+  const other = realpathSync.native(pack({ 'Skin/Machines/SalI/Machine.xml': '<Machine/>' }));
   assert.match((await call('pack', { path: base })).problem, /not a pack/);
   assert.equal((await call('pack')).path, join(copper.place, 'Copper/Mod'));
   assert.equal((await call('pack', { path: `"${other}"` })).problem, '');
