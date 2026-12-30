@@ -113,40 +113,6 @@ internal sealed class StudioScene() : Scene(20, 20)
 /// <summary>The page for authors of retexture packs. The mod itself reads, checks and draws the pack.</summary>
 public static partial class Studio
 {
-    private const string Folder = "/pack";
-    private static readonly List<string> Heard = new();
-
-    /// <summary>Puts a file of the pack into the memory where the mod looks for it.</summary>
-    [JSExport] internal static void Write(string path, byte[] data, double time)
-    {
-        Directory.CreateDirectory(Path.GetDirectoryName(path));
-        File.WriteAllBytes(path, data);
-        File.SetLastWriteTimeUtc(path, DateTime.UnixEpoch.AddMilliseconds(time));
-    }
-    [JSExport] internal static void Delete(string path) { if (File.Exists(path)) File.Delete(path); }
-    [JSExport] internal static void Clear() { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); }
-
-    /// <summary>Shows the pack from the page's memory on every machine.</summary>
-    [JSExport] internal static string Open(string name)
-    {
-        Heard.Clear();
-        Log.Heard = Heard.Add;
-        SkinManager.Choose(SkinManager.Default, null);
-        SkinManager.Packs.Clear();
-        DefDatabase<SkinPackDef>.Add(new() { defName = "Pack", format = 1, modContentPack = new() { PackageIdPlayerFacing = name, Name = name, RootDir = Folder } });
-        SkinManager.Packs.AddRange(SkinPack.FindAll());
-        SkinManager.Choose(SkinManager.Default, name);
-        SkinManager.Watch();
-        return Messages();
-    }
-    /// <summary>Shows files that were written since the last call. Returns the messages of the mod about them.</summary>
-    [JSExport] internal static string Watch()
-    {
-        Heard.Clear();
-        SkinManager.Watch();
-        return Messages();
-    }
-    private static string Messages() => string.Join('\n', Heard.Distinct());
     [JSExport] internal static void Choose(string look) => StudioScene.Look = look;
     /// <summary>Width and height of the machine's picture in cells.</summary>
     [JSExport] internal static string Size() => FormattableString.Invariant($"{StudioScene.Shown.graphicData.drawSize.x} {StudioScene.Shown.graphicData.drawSize.y}");

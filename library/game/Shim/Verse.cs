@@ -235,7 +235,8 @@ public class ThingDef : BuildableDef
     public TickerType tickerType;
     public DrawerType drawerType = DrawerType.MapMeshOnly;
     private Texture2D icon;
-    public Texture2D uiIcon => icon ??= new(graphicData.texPath);
+    // Goods with several pictures show the first one.
+    public Texture2D uiIcon => icon ??= new(graphicData.texPath + (graphicData.graphicClass == typeof(Graphic_Random) ? "A" : ""));
     public Color uiIconColor => graphicData.color;
     public bool IsNutritionGivingIngestible, IsCorpse, IsAnimalProduct, IsStuff, MadeFromStuff;
     public bool IsIngestible => IsNutritionGivingIngestible;
@@ -1044,7 +1045,7 @@ public static class Find
     public static readonly Camera Camera = new();
     public static readonly MainTabsRoot MainTabsRoot = new();
     public static Map CurrentMap;
-    public static Map[] Maps => [CurrentMap];
+    public static Map[] Maps => CurrentMap == null ? [] : [CurrentMap];
     public static Gravship CurrentGravship => null;
 }
 public enum ProgramState { Entry, Playing }

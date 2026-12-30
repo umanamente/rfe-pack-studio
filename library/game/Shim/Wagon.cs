@@ -7,9 +7,10 @@ using Verse;
 namespace ProjectRimFactory.Wagons;
 
 /// <summary>What the mod's drawing and driving code needs to know about a wagon. Stock, links and orders belong to the game.</summary>
-public sealed class Wagon(int model) : Building
+public sealed class Wagon : Building
 {
-    internal readonly int Model = model;
+    internal Wagon(int model) => (Model, def) = (model, DefDatabase<ThingDef>.GetNamed(model switch { 1 => "RFE_WagonPlatform", 2 => "RFE_WagonCourier", _ => "RFE_WagonCaravan" }));
+    internal readonly int Model;
     internal readonly List<Module> Installed = [];
     internal readonly List<Thing> Cargo = [];
     internal Pose Place;
@@ -27,7 +28,7 @@ public sealed class Wagon(int model) : Building
     // The site shows no conduits, so nothing charges the wagon.
     internal readonly WagonGlow Glow = new();
     internal IntVec3 WireNearby => IntVec3.Invalid;
-    // The place is a pose of the planned route, and this wagon has no definition to find a centre with.
+    // The place is a pose of the planned route, not a place on the grid.
     public override Vector3 DrawPos => default;
 }
 

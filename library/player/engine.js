@@ -86,6 +86,9 @@ out vec4 contacts; out vec2 ground;
 void main() { contacts = inColor; ground = inPosition.xz; gl_Position = camera.ViewProj * vec4(inPosition, 1.); gl_Position.z = .9998 * gl_Position.w; }`],
 };
 
+/** The picture itself. In a bundle of a pack a smaller WebP picture follows the first bytes of the original, see build/pack.mjs. */
+const content = data => String.fromCharCode(...data.subarray(24, 28)) === 'RIFF' ? data.subarray(24) : data;
+
 const NEAR = 8; // height of the camera above the map, enough for every altitude layer
 
 export class Renderer {
@@ -94,6 +97,8 @@ export class Renderer {
     this.canvas = canvas;
     this.shaders = shaders;
     this.asset = asset;
+    // Makes a shader of a pack ready for WebGL. A project that converts them while it is built needs nothing here.
+    this.translate = (name, text) => text;
     const gl = this.gl = canvas.getContext('webgl2', { antialias: true, stencil: true, alpha: transparent, powerPreference: 'low-power' });
     if (!gl) throw Error('WebGL 2 is not available.');
     this.view = gl.createBuffer();
@@ -122,13 +127,13 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba));
     return t;
   }
-  texture(path) {
+  texture(path, before = this.clear) {
     if (!path) return this.white;
     if (path[0] === '#') return this.image(path).texture;
     let entry = this.textures.get(path);
     if (entry) return entry.texture;
     const { gl } = this;
-    this.textures.set(path, entry = { texture: this.clear });
+    this.textures.set(path, entry = { texture: before });
     const given = this.given.get(path);
     const upload = image => {
       const texture = gl.createTexture();
@@ -138,6 +143,7 @@ export class Renderer {
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, wrap, gl.CLAMP_TO_EDGE);
+      if (entry.texture !== this.clear) gl.deleteTexture(entry.texture);
       entry.texture = texture;
     };
     if (given?.width) { upload(); return entry.texture; }
@@ -146,14 +152,15 @@ export class Renderer {
       // A part of a picture: its path, "@" and the left, top, width and height as shares of the whole.
       const [file, part] = path.split('@'), how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
       try {
-        image = await createImageBitmap(given ? new Blob([given.data]) : await this.asset(file), how);
+        image = await createImageBitmap(given ? new Blob([content(given.data)]) : await this.asset(file), how);
         if (part) {
           const whole = image, area = part.split(',').map((share, i) => Math.round(share * (i % 2 ? whole.height : whole.width)));
           image = await createImageBitmap(whole, ...area, how);
           whole.close();
         }
       } catch { console.warn('No picture for', path); return; }
-      upload(image);
+      // Meanwhile another picture may have taken this place.
+      if (this.textures.get(path) === entry) upload(image);
       image.close();
     })());
     return entry.texture;
@@ -161,13 +168,11 @@ export class Renderer {
   /** Shows other pixels in a texture: a whole file, or raw pixels with their size. Without data the original comes back. */
   picture(path, width, height, data) {
     const old = this.textures.get(path);
-    this.textures.delete(path);
     if (data.length) this.given.set(path, { width, height, data }); else this.given.delete(path);
-    if (!old && data.length === 0) return;
-    this.texture(path);
+    if (!old) return; // It loads when a machine needs it.
+    this.textures.delete(path);
     // The old picture stays until the new one is ready.
-    const entry = this.textures.get(path);
-    if (old && entry.texture === this.clear) entry.texture = old.texture;
+    this.texture(path, old.texture);
   }
   forget(path) {
     const entry = this.textures.get(path);
@@ -414,6 +419,7 @@ export class Renderer {
     list.sort((a, b) => a.m.queue - b.m.queue || a.y - b.y || a.order - b.order);
     for (const d of list) {
       if (!d.m.program.ready) continue;
+      this.seen?.add(d.m);
       if (!drawn && d.m.queue > 2000) {
         drawn = true;
         gl.depthMask(false);

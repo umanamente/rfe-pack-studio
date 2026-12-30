@@ -3,10 +3,11 @@ import { stage } from './stage.js';
 
 let scene;
 addEventListener('message', async ({ data: { id, call, args } }) => {
+  let result;
   try {
     if (call === 'start') scene = await stage(args[0], { ...args[1], onState: (state, scene) => postMessage({ state, scene }) });
-    else await scene[call](...args);
-    if (id) postMessage({ id });
+    else result = await scene[call](...args);
+    if (id) postMessage({ id, result });
   } catch (error) { postMessage({ id, error: String(error?.stack ?? error) }); }
 });
 let works = false;

@@ -25,17 +25,17 @@ async function connect(canvas, options) {
   }
   const waiting = new Map();
   let last = 0;
-  worker.onmessage = ({ data: { id, error, state, scene } }) => {
+  worker.onmessage = ({ data: { id, error, result, state, scene } }) => {
     if (state) { options.onState(state, scene); return; }
     const call = waiting.get(id);
     waiting.delete(id);
-    if (error) { if (call) call.reject(Error(error)); else console.error(error); } else call?.resolve();
+    if (error) { if (call) call.reject(Error(error)); else console.error(error); } else call?.resolve(result);
   };
   const ask = (call, args, transfer) => new Promise((resolve, reject) => { waiting.set(++last, { resolve, reject }); worker.postMessage({ id: last, call, args }, transfer); });
   const surface = canvas.transferControlToOffscreen(), { onState, ...rest } = options;
   await ask('start', [surface, rest], [surface]);
   const tell = call => (...args) => worker.postMessage({ call, args });
-  return { change: next => ask('change', [next]), ...Object.fromEntries(['run', 'set', 'speed', 'look', 'pan', 'resize', 'pointer'].map(name => [name, tell(name)])) };
+  return { change: next => ask('change', [next]), pack: address => ask('pack', [address]), ...Object.fromEntries(['run', 'set', 'speed', 'look', 'pan', 'resize', 'pointer'].map(name => [name, tell(name)])) };
 }
 
 export async function open(canvas, { base = new URL('./', document.baseURI), onState = () => {} }) {
@@ -58,6 +58,8 @@ export async function open(canvas, { base = new URL('./', document.baseURI), onS
   return {
     /** Opens a scene: its name, the visible part of the map, ticks to run ahead and the pictures to load first. */
     change: next => { wanted = false; run(); return scene.change(next); },
+    /** Shows a retexture pack on all machines: the address of its bundle, or nothing for the look of the mod. The scene goes on. */
+    pack: scene.pack,
     set: scene.set, speed: scene.speed, look: scene.look, pan: scene.pan,
     play: () => { wanted = true; run(); },
     stop: () => { wanted = false; run(); },

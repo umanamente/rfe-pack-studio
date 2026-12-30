@@ -52,12 +52,12 @@ async function listen(studio, files) {
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
     return await page.evaluate(async files => {
       const { explain, player } = await import('/studio/player.js'), data = new Map(files.map(([path, text]) => [path, Uint8Array.from(atob(text), c => c.charCodeAt(0))]));
-      const { scene } = await player(document.querySelector('canvas'), { width: 64, height: 64 }), { Studio: studio } = scene.web;
+      const { scene } = await player(document.querySelector('canvas'), { width: 64, height: 64 }), { Studio: studio, Packs: packs } = scene.web;
       // The mod reads a pack while the game runs, so a machine must stand there.
       studio.Choose(JSON.parse(studio.Machines())[0].name);
       await scene.change({ scene: 'studio', view: { x: 10, z: 10, width: 4, height: 4 }, preload: /^$/ });
-      for (const [path, bytes] of data) studio.Write('/pack/' + path, bytes, 0);
-      return studio.Open('pack').split('\n').filter(Boolean).map(line => {
+      for (const [path, bytes] of data) packs.Write('/pack/' + path, bytes, 0);
+      return packs.Open('pack').split('\n').filter(Boolean).map(line => {
         const [, key, said] = /^\[RimFactory\] Pack ".*?", (\w+): (.*)$/.exec(line) ?? [];
         return key ? `${key}: ${explain(said, () => data.get(`Skin/Machines/${key}/Machine.xml`))}` : line.replace('[RimFactory] ', '');
       });

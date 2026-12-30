@@ -305,8 +305,13 @@
   "works": "Modules/Memorials/Data/Settings/SpecialSculpture.xml",
   "trimmed": [
     "Component",
+    "Chip",
     "Helmet",
     "MealSimple",
+    "MealFine",
+    "MealLavish",
+    "Wort",
+    "Blocks",
     "Plasteel"
   ],
   "measured": [

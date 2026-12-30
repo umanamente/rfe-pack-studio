@@ -8,7 +8,7 @@ export const FONTS = ['Rubik', 'Oswald', 'JetBrainsMono', 'VT323'];
 export async function player(canvas, options) {
   const scene = await stage(canvas, { base: new URL('../', import.meta.url).href, ...options }), code = await (await fetch(new URL('glsl.json', import.meta.url))).json();
   scene.renderer.translate = (name, text) => convert(name, n => n === name ? text : code[n]).code;
-  for (const font of FONTS) scene.web.Studio.Write(`/mod/Fonts/${font}.rfefont`, new Uint8Array(await (await fetch(new URL(`fonts/${font}.rfefont`, import.meta.url))).arrayBuffer()), 0);
+  for (const font of FONTS) scene.web.Packs.Write(`/mod/Fonts/${font}.rfefont`, new Uint8Array(await (await fetch(new URL(`fonts/${font}.rfefont`, import.meta.url))).arrayBuffer()), 0);
   return { scene, code };
 }
 

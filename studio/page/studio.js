@@ -69,10 +69,10 @@ async function redraw() { scene.step(0); await scene.renderer.settled(); scene.s
 // The pack.
 const own = name => folder?.names(`Skin/Machines/${name}`) ?? [];
 async function open() {
-  const next = new PackFolder((path, data, time) => scene.web.Studio.Write('/pack/' + path, data, time), path => scene.web.Studio.Delete('/pack/' + path));
+  const next = new PackFolder((path, data, time) => scene.web.Packs.Write('/pack/' + path, data, time), path => scene.web.Packs.Delete('/pack/' + path));
   // Files are read between frames, so the machine stands still meanwhile.
   scene.run(false);
-  scene.web.Studio.Clear();
+  scene.web.Packs.Clear();
   try { await next.scan(); } catch (e) { scene.run(playing); throw e; }
   folder = next;
   problems.clear();
@@ -80,7 +80,7 @@ async function open() {
   if (folder.path) {
     $('pack').textContent = folder.name;
     $('pack').title = folder.path;
-    hear(scene.web.Studio.Open(folder.name), []);
+    hear(scene.web.Packs.Open(folder.name), []);
     await show(mine().find(m => own(m.name).length) ?? mine()[0] ?? machine);
   }
   cover();
@@ -127,7 +127,7 @@ async function look() {
     const before = new Map([...folder.known].map(([path, f]) => [path, f.stamp]));
     if (!await folder.scan()) return;
     const changed = new Set([...folder.known.keys(), ...before.keys()].filter(p => before.get(p) !== folder.known.get(p)?.stamp).map(p => p.split('/')[2]));
-    hear(scene.web.Studio.Watch(), changed);
+    hear(scene.web.Packs.Watch(), changed);
     list();
     cover();
     if ([machine, ...machine.shared].some(l => changed.has(l.name)) || [...changed].some(n => n?.endsWith('.rfefont'))) { if (!playing) await redraw(); if (written !== text()) read(); else if (tab === 'pictures') panel(); }

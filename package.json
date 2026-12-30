@@ -12,6 +12,7 @@
     "./files": "./library/build/files.mjs",
     "./live": "./library/build/live.mjs",
     "./game-code": "./library/build/game-code.mjs",
+    "./pack": "./library/build/pack.mjs",
     "./shaders": "./library/build/shaders.mjs",
     "./art/*": "./library/game/Art/*"
   },

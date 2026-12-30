@@ -41,6 +41,8 @@ The build needs Node.js 22, the .NET 10 SDK a clone of the mod in `../RimFactory
 
 The [website](https://github.com/umanamente/rfe) uses the library from the file `library.tgz` of a release and adds its own scenes. A project gives the library a folder with C# scenes, and its class `Web.Scenes` opens a scene by name.
 
+`library/build/pack.mjs` puts a retexture pack into one file, and `pack(address)` of the player shows it on the machines of any scene. The website offers approved packs in its demos this way.
+
 New code of the mod can need new stand-ins. The daily check builds the library with the branch `develop` of the mod and fails when this happens.
 
 ### Release

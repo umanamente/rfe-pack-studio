@@ -71,6 +71,7 @@ namespace ProjectRimFactory.Skins
             if (Trims.TryGetValue(item, out var known)) return known;
             // Machines must not measure a picture that is only trimmed, see "trimmed" in sources.json.
             var pixels = item.isReadable ? item.Pixels : new Texture("Trim/" + item.Path).Pixels;
+            if (pixels.Length == 0) return Trims[item] = item; // not in the list
             const float size = 96;
             var alpha = Enumerable.Range(0, pixels.Length / 4).Select(i => pixels[i * 4 + 3]).ToArray();
             return Trims[item] = OpaqueArea.Of(alpha, (int)size, (int)size) is var (left, top, width, height)

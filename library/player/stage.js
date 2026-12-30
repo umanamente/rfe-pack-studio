@@ -18,6 +18,13 @@ function game(base, renderer) {
   })();
 }
 
+/** The files of a bundle that build/pack.mjs made, with their paths. */
+function* unpack(bytes) {
+  const length = new DataView(bytes).getUint32(0, true);
+  let at = 4 + length;
+  for (const [path, size] of JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, length)))) { yield [path, new Uint8Array(bytes, at, size)]; at += size; }
+}
+
 /** Width and height are in canvas pixels. Pointer places are parts of the canvas from 0 to 1. */
 export async function stage(canvas, { base, width, height, onState = () => {}, transparent = false, contain = false }) {
   const shaders = await (await fetch(new URL('shaders.json', base))).json();
@@ -31,7 +38,7 @@ export async function stage(canvas, { base, width, height, onState = () => {}, t
   };
   const renderer = new Renderer(canvas, shaders, picture, transparent);
   const web = await game(base, renderer), player = web.Player;
-  let name, view, size, center, playing = false, open = false, last = 0, next = 0, speed = 1;
+  let name, view, size, center, playing = false, open = false, last = 0, next = 0, speed = 1, shown = '';
   const read = () => Object.fromEntries(player.State().split('\n').map(l => l.split('=')).map(([k, v]) => [k, +v]));
   const fit = () => {
     if (!view) return;
@@ -87,6 +94,26 @@ export async function stage(canvas, { base, width, height, onState = () => {}, t
       open = true;
       onState(read(), name);
     },
+    /**
+     * Shows a retexture pack on all machines, in this scene and the next ones: the address of its bundle, or nothing for the look of the mod.
+     * Resolves when the machines have their new pictures. Returns the messages of the mod about the pack.
+     */
+    async pack(address = '') {
+      const before = shown;
+      shown = address;
+      let files = [];
+      if (address) try {
+        const answer = await fetch(new URL(address, base));
+        if (!answer.ok) throw Error(`The pack ${address} was not found.`);
+        files = [...unpack(await answer.arrayBuffer())];
+      } catch (error) { if (shown === address) shown = before; throw error; }
+      if (shown !== address) return ''; // Another one was chosen meanwhile.
+      web.Packs.Clear();
+      for (const [path, data] of files) web.Packs.Write('/pack/Skin/' + path, data, Date.now());
+      const messages = web.Packs.Open(address);
+      if (open) { if (!playing) player.Frame(0); await renderer.settled(); if (!playing) player.Frame(0); }
+      return messages;
+    },
     run,
     set: (name, value) => player.Set(name, +value),
     speed: value => player.Speed(speed = value),
@@ -101,6 +128,14 @@ export async function stage(canvas, { base, width, height, onState = () => {}, t
       renderer.camera(x, z, side, side);
       player.Portrait(name);
       return canvas.toDataURL();
+    },
+    /** The machines and parts in the picture that a pack can change, by the names of their folders in a pack. */
+    machines() {
+      const seen = renderer.seen = new Set();
+      player.Frame(0);
+      renderer.seen = null;
+      const pictures = new Set([...seen].flatMap(m => Object.values(m.textures))), programs = new Set([...seen].map(m => m.shader));
+      return web.Packs.Machines().split('\n').map(l => l.split('|')).filter(([, textures, shaders]) => textures.split(',').some(t => pictures.has(t)) || shaders.split(',').some(s => programs.has(s))).map(([name]) => name);
     },
     skip: ticks => player.Skip(ticks),
     /** Draws a part of the open scene at once. */
