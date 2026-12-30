@@ -112,6 +112,21 @@ test('fish farms bring the tank that they share, and take it with them', async (
   assert.deepEqual(looks(), ['Recycler']);
 });
 
+test('the layer editor keeps what it does not know', async () => {
+  const file = join(folder, machine, 'Machine.xml'), before = text();
+  writeFileSync(file, '<Machine>\n  <!-- mine -->\n  <hide>animation</hide>\n  <sockets>95 50 69</sockets>\n</Machine>\n');
+  utimesSync(file, 2600, 2600);
+  await page.click('[data-tab=layers]');
+  await page.waitForTimeout(2500);
+  await page.click('text=+ Bar');
+  for (let i = 0; i < 100 && !text().includes('<layers>'); i++) await page.waitForTimeout(100);
+  assert.match(text(), /<!-- mine -->[^]*<sockets>95 50 69<\/sockets>[^]*<layers>/);
+  await page.click('[data-tab=pictures]');
+  writeFileSync(file, before);
+  utimesSync(file, 2700, 2700);
+  await page.waitForFunction(() => !document.querySelector('#messages li'));
+});
+
 test('the button points to the window of Windows until it is closed', async () => {
   let close;
   await page.route('**/pack', async r => r.request().method() === 'POST' ? (await new Promise(done => close = done), r.fulfill({ json: { chosen: false } })) : r.fallback());
