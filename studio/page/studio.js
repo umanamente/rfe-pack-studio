@@ -1,6 +1,7 @@
 // The page for authors of retexture packs. The machines, the reading of the pack and all messages about it are the mod's own code.
 import { PackFolder, call, classic, withParts } from './folder.js';
 import { Layout, form, make } from './layers.js';
+import { ICON, ask, icon, png, target } from './pictures.js';
 import { FONTS, explain, player } from './player.js';
 import { publish } from './publish.js';
 import { chooseMachines, newPack } from './wizard.js';
@@ -80,6 +81,7 @@ async function open() {
   if (folder.path) {
     $('pack').textContent = folder.name;
     $('pack').title = folder.path;
+    $('icon').replaceChildren(packIcon());
     hear(scene.web.Packs.Open(folder.name), []);
     await show(mine().find(m => own(m.name).length) ?? mine()[0] ?? machine);
   }
@@ -128,6 +130,7 @@ async function look() {
     if (!await folder.scan()) return;
     const changed = new Set([...folder.known.keys(), ...before.keys()].filter(p => before.get(p) !== folder.known.get(p)?.stamp).map(p => p.split('/')[2]));
     hear(scene.web.Packs.Watch(), changed);
+    if (before.get(ICON) !== folder.known.get(ICON)?.stamp) $('icon').replaceChildren(packIcon());
     list();
     cover();
     if ([machine, ...machine.shared].some(l => changed.has(l.name)) || [...changed].some(n => n?.endsWith('.rfefont'))) { if (!playing) await redraw(); if (written !== text()) read(); else if (tab === 'pictures') panel(); }
@@ -137,6 +140,7 @@ async function save(path, data) {
   await folder.write(path, data);
   await watch();
 }
+const packIcon = (changed = () => {}) => icon(() => folder.read(ICON) && thumb(ICON), async data => { await save(ICON, data); await changed(); });
 
 // Machine.xml.
 let written = '', undo = [];
@@ -166,40 +170,24 @@ function thumb(path) {
   thumbs.set(path, { data, url });
   return url;
 }
-/** Any picture that the browser can show becomes a PNG file. A drawing takes the size of the original. */
-async function png(source, like) {
-  if (source.type === 'image/png') return source;
-  const load = async url => { const i = new Image(); i.src = url; await i.decode(); return i; };
-  const url = URL.createObjectURL(source), picture = await load(url), size = like && source.type === 'image/svg+xml' ? await load(like) : picture;
-  const paper = new OffscreenCanvas(size.naturalWidth || 256, size.naturalHeight || 256);
-  paper.getContext('2d').drawImage(picture, 0, 0, paper.width, paper.height);
-  URL.revokeObjectURL(url);
-  return paper.convertToBlob({ type: 'image/png' });
-}
-const ask = (accept, take) => () => { const i = make('input', { type: 'file', accept, on: { change: () => take(i.files[0]) } }); i.click(); };
-
 /** Puts the file of Classic Look into the pack. */
 const useClassic = (name, look) => {
   const url = classic(`${look}/${name}`);
   return url && make('button', { textContent: 'Use Classic', on: { click: act(async () => save(skin(name, look), await (await fetch(url)).blob())) } });
 };
-function picture(name, path, look = machine.name) {
-  const target = skin(name + '.png', look), mine = folder?.read(target), image = make('img', { alt: '' });
-  if (mine) image.src = thumb(target); else original(path).then(u => { image.src = u; });
-  const replace = act(async source => save(target, await png(source, path && await original(path))));
-  const card = make('div', { className: 'picture', on: {
-    dragover: e => { e.preventDefault(); card.classList.add('over'); }, dragleave: () => card.classList.remove('over'),
-    drop: e => { e.preventDefault(); card.classList.remove('over'); if (e.dataTransfer.files[0]) replace(e.dataTransfer.files[0]); } } },
-  image, make('b', { textContent: name }, make('small', { textContent: !path ? 'Extra picture for layers' : mine ? 'From your pack' : 'From RimFactory Evolved' })),
+function picture(name, from, look = machine.name) {
+  const path = skin(name + '.png', look), mine = folder?.read(path), image = make('img', { alt: '' });
+  if (mine) image.src = thumb(path); else original(from).then(u => { image.src = u; });
+  const replace = act(async source => save(path, await png(source, from && await original(from))));
+  return target(make('div', { className: 'picture' }, image, make('b', { textContent: name }, make('small', { textContent: !from ? 'Extra picture for layers' : mine ? 'From your pack' : 'From RimFactory Evolved' })),
   make('div', { className: 'actions' }, make('button', { textContent: 'Replace', on: { click: ask('image/*', replace) } }),
-    useClassic(name + '.png', look), mine ? make('button', { textContent: 'Delete', on: { click: () => drop(target) } }) : null));
-  return card;
+    useClassic(name + '.png', look), mine ? make('button', { textContent: 'Delete', on: { click: () => drop(path) } }) : null)), replace);
 }
 /** A shader of the mod. Its author changes a copy with any text editor, and the machine shows each saved version. */
 function shader(name, look = machine.name) {
-  const target = skin(name + '.frag.glsl', look), mine = folder?.read(target), source = scene.renderer.shaders.programs.find(p => p.defName === name)?.fragment;
+  const path = skin(name + '.frag.glsl', look), mine = folder?.read(path), source = scene.renderer.shaders.programs.find(p => p.defName === name)?.fragment;
   return make('div', { className: 'picture shader' }, make('b', { textContent: name }, make('small', { textContent: mine ? 'From your pack. Edit it with any text editor' : 'From RimFactory Evolved' })), make('div', { className: 'actions' },
-    useClassic(name + '.frag.glsl', look), mine ? make('button', { textContent: 'Delete', on: { click: () => drop(target) } }) : make('button', { textContent: 'Copy to the pack', disabled: !source, on: { click: act(() => save(target, new TextEncoder().encode(code[source]))) } })));
+    useClassic(name + '.frag.glsl', look), mine ? make('button', { textContent: 'Delete', on: { click: () => drop(path) } }) : make('button', { textContent: 'Copy to the pack', disabled: !source, on: { click: act(() => save(path, new TextEncoder().encode(code[source]))) } })));
 }
 const extras = () => own(machine.name).filter(n => /\.png$/i.test(n)).map(n => n.slice(0, -4)).filter(n => !machine.textures.some(t => file(t) === n));
 const addPicture = act(async source => save(skin(source.name.replace(/\.\w+$/, '').replace(/[^\w-]+/g, '_') + '.png'), await png(source)));
@@ -318,7 +306,7 @@ const choose = act(async e => {
 $('open').addEventListener('click', choose);
 $('new').addEventListener('click', create);
 $('add').addEventListener('click', add);
-$('publish').addEventListener('click', act(() => publish(folder)));
+$('publish').addEventListener('click', act(() => publish(folder, packIcon)));
 $('play').addEventListener('click', () => { playing = !playing; scene.run(playing); buttons(); });
 $('progress').addEventListener('input', e => { playing = false; scene.run(false); $('share').value = e.target.value + '%'; set('progress', e.target.value / 100); });
 $('product').addEventListener('click', () => { product = (product + 1) % 5; set('product', product); });

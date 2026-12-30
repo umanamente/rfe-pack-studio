@@ -27,9 +27,10 @@ function Read-Pack {
     try { $about = New-Object Xml.XmlDocument; $about.Load((Join-Path $folder 'About\About.xml')); $name = $about.DocumentElement.SelectSingleNode('name').InnerText } catch { }
     $skin = Join-Path $folder 'Skin'
     $machines = Join-Path $skin 'Machines'
-    $files = @(if ([IO.Directory]::Exists($skin)) { foreach ($file in [IO.DirectoryInfo]::new($skin).EnumerateFiles('*', 'AllDirectories')) {
-        if ($allowed -contains $file.Extension) { @{ path = $file.FullName.Substring($folder.Length + 1).Replace('\', '/'); size = $file.Length; time = ([DateTimeOffset]$file.LastWriteTimeUtc).ToUnixTimeMilliseconds() } }
-    } })
+    $all = @(if ([IO.Directory]::Exists($skin)) { [IO.DirectoryInfo]::new($skin).EnumerateFiles('*', 'AllDirectories') }) + [IO.FileInfo]::new((Join-Path $folder $icon))
+    $files = @(foreach ($file in $all) {
+        if ($file.Exists -and $allowed -contains $file.Extension) { @{ path = $file.FullName.Substring($folder.Length + 1).Replace('\', '/'); size = $file.Length; time = ([DateTimeOffset]$file.LastWriteTimeUtc).ToUnixTimeMilliseconds() } }
+    })
     @{ path = $folder; name = $name; files = $files; looks = @(if ([IO.Directory]::Exists($machines)) { foreach ($look in [IO.DirectoryInfo]::new($machines).EnumerateDirectories()) { $look.Name } }) }
 }
 

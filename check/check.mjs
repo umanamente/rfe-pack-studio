@@ -25,6 +25,9 @@ export async function check(pack, studio) {
   }
   if (!files.some(f => /^Defs\/.*\.xml$/.test(f) && /SkinPackDef>/.test(read(f)))) errors.push('Defs/Pack.xml is missing. It tells the mod that this is a pack.');
   if (has('About/Preview.png') && statSync(join(pack, 'About/Preview.png')).size >= 1 << 20) errors.push('About/Preview.png must be smaller than 1 MB. Steam refuses the upload.');
+  const icon = has('About/ModIcon.png') && await sharp(join(pack, 'About/ModIcon.png')).metadata().catch(() => ({}));
+  if (!icon) errors.push('About/ModIcon.png is missing. It is the icon of the pack in the game and on the website. Pack Studio makes it from any picture.');
+  else if (icon.format !== 'png' || icon.width !== 128 || icon.height !== 128) errors.push('About/ModIcon.png must be a PNG picture of 128 x 128 pixels. Pack Studio makes it from any picture.');
   const code = files.filter(f => /\.(dll|exe|cmd|bat|ps1)$/i.test(f));
   if (code.length) errors.push(`A pack contains no programs: ${code.join(', ')}`);
 

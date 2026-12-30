@@ -4,6 +4,8 @@ param([string]$Pack, [switch]$Quiet, [int]$Port = 8177)
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $PSScriptRoot 'live'
 $types = @{ '.html' = 'text/html'; '.js' = 'text/javascript'; '.css' = 'text/css'; '.json' = 'application/json'; '.wasm' = 'application/wasm'; '.webp' = 'image/webp' }
+# The only file outside Skin that the page can change.
+$icon = 'About/ModIcon.png'
 $allowed = '.png', '.xml', '.glsl', '.rfefont'
 . (Join-Path $PSScriptRoot 'packs.ps1')
 . (Join-Path $PSScriptRoot 'github.ps1')
@@ -28,7 +30,7 @@ function Serve-Pack($context, [string]$path) {
         return
     }
     $folder = Setting 'pack'
-    $file = if ($folder -and $path -like 'Skin/*') { Inside (Join-Path $folder 'Skin') $path.Substring(5) }
+    $file = if (-not $folder) { } elseif ($path -ceq $icon) { Join-Path $folder $icon } elseif ($path -like 'Skin/*') { Inside (Join-Path $folder 'Skin') $path.Substring(5) }
     $look = $path -match '^Skin/Machines/[\w-]+/$'
     if (-not $file -or -not ($look -or $allowed -contains [IO.Path]::GetExtension($file))) { Say $context 403 "$path is not a file of a pack."; return }
     switch ($method) {

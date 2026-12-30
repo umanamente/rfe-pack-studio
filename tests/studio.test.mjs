@@ -19,7 +19,7 @@ const server = createServer(async (request, response) => {
   const path = decodeURIComponent(new URL(request.url, 'http://x').pathname).slice(1), send = (code, data = '', type = 'text/plain') => response.writeHead(code, { 'content-type': type }).end(data);
   const body = request.method === 'GET' ? null : Buffer.concat(await Array.fromAsync(request)), json = value => send(200, JSON.stringify(value));
   if (path === 'pack' && !folder) return json({ path: '' });
-  if (path === 'pack') return json({ path: folder, name: basename(folder), looks: looks(), files: [...walk(join(folder, 'Skin'))].map(f => ({ path: posix(folder, f), size: statSync(f).size, time: Math.round(statSync(f).mtimeMs) })) });
+  if (path === 'pack') return json({ path: folder, name: basename(folder), looks: looks(), files: [...walk(join(folder, 'Skin')), ...[join(folder, 'About/ModIcon.png')].filter(existsSync)].map(f => ({ path: posix(folder, f), size: statSync(f).size, time: Math.round(statSync(f).mtimeMs) })) });
   if (path.startsWith('pack/')) {
     const file = join(folder, path.slice(5));
     if (request.method === 'PUT' && path.endsWith('/')) addLook(basename(file));
@@ -84,6 +84,23 @@ test('only the machines of the pack are listed, and more can be added and remove
   await page.locator('.machine', { hasText: title }).locator('.remove').click({ force: true });
   await page.waitForFunction(() => document.querySelectorAll('.machine').length === 1);
   assert.deepEqual(looks(), ['Recycler']);
+});
+
+/** Chooses a file in the window that a click opens. */
+const upload = async (button, buffer, mimeType = 'image/png') => { const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click(button)]); await chooser.setFiles({ name: 'x', mimeType, buffer }); };
+
+test('any picture becomes the icon of the pack', async () => {
+  const file = join(folder, 'About/ModIcon.png');
+  assert.equal(await page.locator('#icon').textContent(), 'Add an icon');
+  await upload('#icon button', Buffer.from('text'));
+  await page.waitForSelector('text=This file is not a picture');
+  assert.ok(!existsSync(file));
+  await upload('#icon button', await sharp({ create: { width: 300, height: 150, channels: 4, background: 'red' } }).webp({ lossless: true }).toBuffer(), 'image/webp');
+  await page.waitForSelector('#icon img');
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true }), pixel = (x, y) => [...data.subarray((y * 128 + x) * 4, (y * 128 + x) * 4 + 4)];
+  assert.deepEqual([info.width, info.height, pixel(64, 64), pixel(64, 5)[3]], [128, 128, [255, 0, 0, 255], 0]);
+  rmSync(file);
+  await page.waitForSelector('#icon .empty');
 });
 
 test('a picture goes back to Classic Look', async () => {
@@ -190,9 +207,13 @@ test('without a pack the page offers to open or to create one, and a new pack go
   await page.click('text=I created it');
   await page.waitForSelector('text=GitHub shows no public repository');
   await page.fill('[aria-label="Name of the repository"]', 'rfe-mine');
+  const publish = page.locator('dialog .content button', { hasText: /^Publish$/ });
   assert.match(await page.locator('text=Create the repository on GitHub').getAttribute('href'), /name=rfe-mine&.*visibility=public/);
   await page.click('text=I created it');
-  await page.locator('dialog .content button', { hasText: /^Publish$/ }).click();
+  await page.waitForSelector('text=The repository rfe-mine is ready');
+  assert.equal(await publish.count(), 0);
+  await upload('dialog .icon', await picture('red'));
+  await publish.click();
   await page.waitForSelector('text=Your pack is on GitHub');
   assert.deepEqual(asked.at(-1)[1], { do: 'publish', repository: 'rfe-mine', message: 'First version', id: 7 });
 });

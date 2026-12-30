@@ -1,6 +1,7 @@
 // The way to a new pack: its name, its machines, its folder and GitHub.
-import { call, classic, withParts } from './folder.js';
+import { PackFolder, call, classic, withParts } from './folder.js';
 import { make } from './layers.js';
+import { ICON, icon } from './pictures.js';
 import { account, git } from './publish.js';
 
 /**
@@ -71,11 +72,13 @@ const field = (title, ...children) => make('label', { className: 'field' }, make
 /** Makes the folder of a new pack. `files` returns the files that the mod writes for a name and an author. */
 export async function newPack({ machines, files }) {
   const places = await call('places'), chosen = new Set();
+  let picture, shown;
   const wanted = { name: '', author: places.account, place: places.packs, inGame: Boolean(places.game) };
   const input = (name, update, more = {}) => make('input', { value: wanted[name], spellcheck: false, ...more, on: { input: e => { wanted[name] = e.target.value; update(); } } });
   return steps([
     { title: 'Name your pack', ready: () => wanted.name.trim() && wanted.author.trim(), content: update => [
-      field('Name of the pack, as players see it', input('name', update, { placeholder: 'Copper Works', maxLength: 60 })), field('Your name or nickname', input('author', update, { maxLength: 60 }))] },
+      field('Name of the pack, as players see it', input('name', update, { placeholder: 'Copper Works', maxLength: 60 })), field('Your name or nickname', input('author', update, { maxLength: 60 })),
+      make('div', { className: 'field' }, make('span', { textContent: 'Icon of the pack in the game and on the website. You can also add it later, before you publish the pack' }), icon(() => shown, data => { if (shown) URL.revokeObjectURL(shown); picture = data; shown = URL.createObjectURL(data); }))] },
     { title: 'Choose the machines', ready: () => chosen.size > 0, content: update => [make('p', { className: 'soft', textContent: 'Choose what you want to change. Each machine starts with the pictures of the pack Classic Look, and you change them. You can add and remove machines later.' }), ...cards(machines, chosen, update), make('p', { className: 'soft', textContent: note })] },
     { title: 'Choose a place', ready: () => wanted.place.trim(), content: update => {
       const { folder } = files(wanted.name, wanted.author), path = make('b'), place = input('place', () => { show(); update(); });
@@ -102,6 +105,7 @@ export async function newPack({ machines, files }) {
     const { folder, about, def } = files(wanted.name, wanted.author), name = wanted.name.trim();
     const readme = `# ${name}\n\nA retexture pack for [RimFactory Evolved](https://github.com/umanamente/rimfactory-evolved) by ${wanted.author.trim()}.\n\n| Folder | Content |\n|---|---|\n| \`Mod/\` | The pack. Only this folder goes to the game and to Steam |\n| \`Art/\` | Sources of the pictures |\n\nThe pack started from [Classic Look](https://github.com/umanamente/rfe-classic-look), MIT License, see \`Mod/LICENSE-Classic-Look.txt\`.\n`;
     await call('new', { ...wanted, folder, about, def, readme, looks: [...new Set(machines.filter(m => chosen.has(m.name)).flatMap(withParts))] });
+    if (picture) await new PackFolder().write(ICON, picture);
     return true;
   });
 }

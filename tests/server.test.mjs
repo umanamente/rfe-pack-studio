@@ -72,7 +72,11 @@ test('files and machines stay in their folders', { skip }, async () => {
   assert.deepEqual([file.path, file.size, more.length, looks.length], ['Skin/Machines/SalI/Machine.xml', 10, 0, 3]);
   await ask('pack/Skin/Machines/Shredder/', { method: 'DELETE' });
   assert.ok(!existsSync(join(project, 'Mod/Skin/Machines/Shredder')));
-  for (const path of ['pack/About/About.xml', 'pack/Skin/x.exe', 'pack/Skin/%2e%2e%5cAbout%5cAbout.xml', 'pack/Skin/Machines/']) await assert.rejects(ask(path, { method: 'DELETE' }), /not a file of a pack/);
+  await ask('pack/About/ModIcon.png', { method: 'PUT', body: 'icon' });
+  assert.equal(readFileSync(join(project, 'Mod/About/ModIcon.png'), 'utf8'), 'icon');
+  assert.ok((await call('pack')).files.some(f => f.path === 'About/ModIcon.png' && f.size === 4));
+  await ask('pack/About/ModIcon.png', { method: 'DELETE' });
+  for (const path of ['pack/About/Preview.png', 'pack/About/About.xml', 'pack/Skin/x.exe', 'pack/Skin/%2e%2e%5cAbout%5cAbout.xml', 'pack/Skin/Machines/']) await assert.rejects(ask(path, { method: 'DELETE' }), /not a file of a pack/);
 });
 
 test('a pack is found by its project too, and a wrong folder changes nothing', { skip }, async () => {

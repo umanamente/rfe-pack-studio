@@ -5,7 +5,8 @@ Shows the machines of your retexture pack at work, without the game.
 1. Open Start.cmd. Create a new pack or open the folder of yours.
    The next time, the program opens the same pack.
 2. Save a picture, a shader or a Machine.xml with any program. The machine shows it after a second.
-3. Press Publish when the pack is ready. The program helps with Git and GitHub.
+3. Add an icon for the pack at the top of the page. Any picture works.
+4. Press Publish when the pack is ready. The program helps with Git and GitHub.
 
 Keep this folder outside your pack. Steam uploads everything in the folder of a pack.
 

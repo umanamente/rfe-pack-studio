@@ -34,6 +34,11 @@ nav .dot { margin-left: auto; width: 8px; height: 8px; flex: none; border-radius
 #share { width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
 input[type=range] { padding: 0; accent-color: var(--on); }
 .zoom { display: flex; align-items: center; gap: 6px; margin-left: auto; color: var(--soft); }
+.icon { display: flex; align-items: center; gap: 10px; padding: 3px; justify-self: start; }
+.icon img { display: block; width: 32px; height: 32px; }
+.icon.empty { padding: 5px 9px; border-style: dashed; }
+.content .icon img { width: 64px; height: 64px; }
+.icon span { color: var(--warn); max-width: 40ch; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .chips button { padding: 3px 8px; }
 #messages { margin: 0; padding: 0; list-style: none; max-height: 130px; overflow: auto; flex: none; }
@@ -42,7 +47,7 @@ input[type=range] { padding: 0; accent-color: var(--on); }
 #panel { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
 .note { color: var(--soft); margin: 0 0 10px; }
 .picture { display: grid; grid-template-columns: 76px 1fr; gap: 4px 12px; align-items: center; padding: 8px; border-radius: 6px; margin-bottom: 6px; background: var(--ground); }
-.picture.over { outline: 2px dashed var(--warn); }
+.picture.over, .icon.over { outline: 2px dashed var(--warn); }
 .picture img { grid-row: span 2; width: 76px; height: 76px; object-fit: contain; background: repeating-conic-gradient(#0000 0 25%, #fff1 0 50%) 0 0 / 16px 16px; }
 .picture b { font-weight: 500; overflow-wrap: anywhere; }
 .picture b small { display: block; color: var(--soft); font-weight: 400; }

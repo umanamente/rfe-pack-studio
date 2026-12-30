@@ -9,7 +9,8 @@ Shows the machines of [RimFactory Evolved](https://github.com/umanamente/rimfact
 1. Download `PackStudio.zip` from the [latest release](https://github.com/umanamente/rfe-pack-studio/releases/latest) and unpack it outside your pack.
 2. Open `Start.cmd`, then create a new pack or open yours. The machines of a new pack start with the pictures of [Classic Look](https://github.com/umanamente/rfe-classic-look), and you change them. The program needs Windows and a browser.
 3. Save a picture, a shader or a `Machine.xml` with any program. The machine shows it after a second, and a mistake is explained below the machine.
-4. Press **Publish** when the pack is ready. The program helps to install Git, to get an account on GitHub and to send the pack there.
+4. Select **Add an icon** and choose any picture. Every pack needs an icon, the game and the website show it. The program saves it as `About/ModIcon.png`, 128 × 128 pixels.
+5. Press **Publish** when the pack is ready. The program helps to install Git, to get an account on GitHub and to send the pack there.
 
 The [guide](https://github.com/umanamente/rimfactory-evolved/blob/main/RetexturePacks/Guide.md) explains the files of a pack. Drills, belts, storage units and wagons are not shown yet.
 

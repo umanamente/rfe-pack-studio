@@ -1,6 +1,7 @@
 // The way of a pack to GitHub. Git and GitHub do the work and the sign-in, and the page explains each step.
 import { call } from './folder.js';
 import { make } from './layers.js';
+import { ICON } from './pictures.js';
 import { steps } from './wizard.js';
 
 const link = (textContent, href) => make('a', { textContent, href, target: '_blank', rel: 'noopener' });
@@ -59,28 +60,31 @@ function repository(state, choice, again) {
     make('div', { className: 'field' }, make('div', { className: 'line' }, name, button('I created it', check, 'main'))), address, said);
 }
 
+const picture = (ready, icon, again) => task(4, ready, ready ? 'The pack has an icon' : 'Add an icon', words('Players see it in the list of mods and on the website. Any picture works, a simple one is easier to recognize when it is small.'), icon(again));
+
 function send(state, choice, again) {
   const said = words(state.problem), page = site(state);
   const message = make('input', { value: choice.message ?? (state.pushed ? 'Update the pack' : 'First version'), ariaLabel: 'What is new', on: { input: e => { choice.message = e.target.value; } } });
-  if (state.busy) return task(4, false, 'Sending the files to GitHub…', words('The first time, a window of Git asks you to sign in to GitHub in the browser. It can open behind this one.'));
-  if (state.pushed && !state.changes) return task(4, true, 'Your pack is on GitHub', words((state.checks ? 'GitHub checks it now and writes to you if something is wrong. ' : '') + 'Come back here after your next changes.'), state.checks ? link('See the result of the check', page + '/actions') : null, link('Tell the players about it: add the pack to the list', 'https://github.com/umanamente/rimfactory-evolved/tree/main/RetexturePacks#add-a-pack-to-the-list'));
+  if (state.busy) return task(5, false, 'Sending the files to GitHub…', words('The first time, a window of Git asks you to sign in to GitHub in the browser. It can open behind this one.'));
+  if (state.pushed && !state.changes) return task(5, true, 'Your pack is on GitHub', words((state.checks ? 'GitHub checks it now and writes to you if something is wrong. ' : '') + 'Come back here after your next changes.'), state.checks ? link('See the result of the check', page + '/actions') : null, link('Tell the players about it: add the pack to the list', 'https://github.com/umanamente/rimfactory-evolved/tree/main/RetexturePacks#add-a-pack-to-the-list'));
   const publish = run(async () => {
     await call('github', { do: 'publish', repository: choice.name, message: message.value.trim() || 'Update the pack', id: state.remote ? 0 : (await person(state.account)).id });
     await again();
   }, said);
-  return task(4, false, state.pushed ? 'Publish your changes' : 'Publish the pack', words('Everybody can see the files on GitHub. Publish only pictures that you made or changed.'),
+  return task(5, false, state.pushed ? 'Publish your changes' : 'Publish the pack', words('Everybody can see the files on GitHub. Publish only pictures that you made or changed.'),
     make('div', { className: 'field' }, make('div', { className: 'line' }, message, button('Publish', publish, 'main'))), said);
 }
 
-export async function publish(folder) {
+/** `icon` makes the button for the icon of the pack. */
+export async function publish(folder, icon) {
   const parts = folder.path.split('\\'), last = parts.at(-1) === 'Mod' ? parts.at(-2) : parts.at(-1);
   const choice = { name: `rfe-${last.replace(/[^\w.-]+/g, '-').toLowerCase()}`, about: `${folder.name}: a retexture pack for RimFactory Evolved` };
   const tasks = make('div', { className: 'content' });
   let timer;
   const draw = async () => {
     clearTimeout(timer);
-    const state = await call('github'), known = state.git && (state.account || state.remote);
-    tasks.replaceChildren(git(state, draw), ...state.remote ? [] : [account(state, draw)], ...known ? [repository(state, choice, draw)] : [], ...known && (state.remote || choice.ready) || state.busy ? [send(state, choice, draw)] : []);
+    const state = await call('github'), known = state.git && (state.account || state.remote), ready = Boolean(folder.read(ICON));
+    tasks.replaceChildren(git(state, draw), ...state.remote ? [] : [account(state, draw)], ...known ? [repository(state, choice, draw), picture(ready, icon, draw)] : [], ...known && ready && (state.remote || choice.ready) || state.busy ? [send(state, choice, draw)] : []);
     if (state.busy) timer = setTimeout(draw, 1500);
   };
   draw().catch(e => tasks.replaceChildren(e.message));
