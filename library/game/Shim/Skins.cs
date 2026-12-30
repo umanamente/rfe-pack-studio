@@ -64,6 +64,18 @@ namespace ProjectRimFactory.Skins
             if (width == 0) throw new InvalidDataException($"{Path.GetFileName(file)} is not a PNG file");
             return Make(width, height, File.ReadAllBytes(file), true);
         }
+        private static readonly Dictionary<Texture, Texture> Trims = new();
+        /// <summary>The part of a picture of goods that is not empty. The page cuts it out of the full picture.</summary>
+        internal static Texture Trimmed(Texture item)
+        {
+            if (Trims.TryGetValue(item, out var known)) return known;
+            // Machines must not measure a picture that is only trimmed, see "trimmed" in sources.json.
+            var pixels = item.isReadable ? item.Pixels : new Texture("Trim/" + item.Path).Pixels;
+            const float size = 96;
+            var alpha = Enumerable.Range(0, pixels.Length / 4).Select(i => pixels[i * 4 + 3]).ToArray();
+            return Trims[item] = OpaqueArea.Of(alpha, (int)size, (int)size) is var (left, top, width, height)
+                ? new Texture(FormattableString.Invariant($"{item.Path}@{left / size},{top / size},{width / size},{height / size}"), width, height) : item;
+        }
         internal static Texture2D FromAlpha(byte[] alpha, int width, int height)
         {
             var pixels = new byte[alpha.Length * 4];

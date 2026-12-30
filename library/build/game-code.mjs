@@ -112,14 +112,14 @@ export async function prepare(mod, scenes, work) {
   });
   const mine = [...walk(join(game, 'Shim')), ...walk(join(game, 'Stage')), ...walk(resolve(scenes))].filter(f => f.endsWith('.cs'));
   cpSync(join(game, 'RimFactory.Web.csproj'), join(work, 'RimFactory.Web.csproj'));
-  save(join(output, 'Sources.props'), `<Project>\n  <ItemGroup>\n${[...mine, 'Generated/**/*.cs', ...files].map(f => `    <Compile Include="${f}" />`).join('\n')}\n${Object.entries(settings.embedded).map(([name, f]) => `    <EmbeddedResource Include="${join(mod, f)}" LogicalName="${name}" />`).join('\n')}\n${settings.measured.map(name => `    <EmbeddedResource Include="${join(output, name + '.rgba')}" LogicalName="Site/Items/${name}" />`).join('\n')}\n  </ItemGroup>\n</Project>\n`);
+  save(join(output, 'Sources.props'), `<Project>\n  <ItemGroup>\n${[...mine, 'Generated/**/*.cs', ...files].map(f => `    <Compile Include="${f}" />`).join('\n')}\n${Object.entries(settings.embedded).map(([name, f]) => `    <EmbeddedResource Include="${join(mod, f)}" LogicalName="${name}" />`).join('\n')}\n${settings.measured.map(name => `    <EmbeddedResource Include="${join(output, name + '.rgba')}" LogicalName="Site/Items/${name}" />`).join('\n')}\n${settings.trimmed.map(name => `    <EmbeddedResource Include="${join(output, name + '.rgba')}" LogicalName="Trim/Site/Items/${name}" />`).join('\n')}\n  </ItemGroup>\n</Project>\n`);
   for (const entry of settings.types) {
     const [file, names] = entry.split('#'), source = readFileSync(join(mod, file), 'utf8').replace(/^\uFEFF/, '');
     const parts = names.split(',').map(name => slice(source, name, file));
     save(join(output, names.split(',')[0] + '.cs'), `${parts[0].usings.join('\n')}\nnamespace ${parts[0].namespace};\n${parts.map(p => p.code).join('\n')}\n`);
   }
   // Machines that measure a picture of goods, such as the art printer, get its pixels in a small size.
-  for (const name of settings.measured) await sharp(join(game, 'Art/Items', name + '.svg')).resize(96, 96).ensureAlpha().raw().toBuffer().then(data => save(join(output, name + '.rgba'), data));
+  for (const name of [...settings.measured, ...settings.trimmed]) await sharp(join(game, 'Art/Items', name + '.svg')).resize(96, 96).ensureAlpha().raw().toBuffer().then(data => save(join(output, name + '.rgba'), data));
   // The English texts that machines write on their displays.
   const words = settings.words.flatMap(file => xml(readFileSync(join(mod, file), 'utf8').replace(/^\uFEFF/, '')).children);
   save(join(output, 'Words.cs'), `namespace Web;\ninternal static class Words\n{\n    internal static readonly System.Collections.Generic.Dictionary<string, string> English = new()\n    {\n${words.map(w => `        [${JSON.stringify(w.name)}] = ${JSON.stringify(w.value)},`).join('\n')}\n    };\n}\n`);

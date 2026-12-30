@@ -143,7 +143,16 @@ export class Renderer {
     if (given?.width) { upload(); return entry.texture; }
     this.pending.push((async () => {
       let image;
-      try { image = await createImageBitmap(given ? new Blob([given.data]) : await this.asset(path), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); } catch { console.warn('No picture for', path); return; }
+      // A part of a picture: its path, "@" and the left, top, width and height as shares of the whole.
+      const [file, part] = path.split('@'), how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+      try {
+        image = await createImageBitmap(given ? new Blob([given.data]) : await this.asset(file), how);
+        if (part) {
+          const whole = image, area = part.split(',').map((share, i) => Math.round(share * (i % 2 ? whole.height : whole.width)));
+          image = await createImageBitmap(whole, ...area, how);
+          whole.close();
+        }
+      } catch { console.warn('No picture for', path); return; }
       upload(image);
       image.close();
     })());

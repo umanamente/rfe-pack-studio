@@ -303,6 +303,12 @@
     "PRF_MachineFrame_II"
   ],
   "works": "Modules/Memorials/Data/Settings/SpecialSculpture.xml",
+  "trimmed": [
+    "Component",
+    "Helmet",
+    "MealSimple",
+    "Plasteel"
+  ],
   "measured": [
     "Stone",
     "SculptureSmallA",
