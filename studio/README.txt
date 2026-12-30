@@ -14,8 +14,8 @@ It works without the internet, and with it the page asks GitHub if there is a ne
 Close the black window to stop it.
 
 The program is under the MIT License, see LICENSE. The machines in the folder "live" are parts of RimFactory Evolved:
-its code, shaders and pictures. They stay under its license, see LICENSES\RimFactoryEvolved.txt. You may use them
-in this program to make retexture packs, but not take them out or publish them.
+its code, shaders and pictures. They stay under its license, see LICENSES\RimFactoryEvolved.txt. You may use the
+pictures and shaders in retexture packs for RimFactory Evolved, but not in other mods or projects.
 
 To update, replace this folder with the newer version. Your pack does not change.
 https://github.com/umanamente/rfe-pack-studio/releases/latest

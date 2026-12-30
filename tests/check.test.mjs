@@ -29,9 +29,9 @@ test('the mod itself reports mistakes in the Skin folder', async () => {
   assert.match((await found({ 'Skin/Machines/Recyclr/a.png': await picture('red') }))[0], /no machine for the folder Recyclr/);
 });
 
-test('a shader is compiled, and an unchanged one is refused', async () => {
+test('a shader is compiled, and an unchanged one is fine too', async () => {
   const machine = 'Skin/Machines/ArtPrinter/', name = 'RFE_Carriage.frag.glsl', source = glsl[name];
-  assert.match((await found({ [machine + name]: source.replaceAll('\n', '\r\n') }))[0], /unchanged shader/);
+  assert.deepEqual(await found({ [machine + name]: source.replaceAll('\n', '\r\n') }), []);
   assert.deepEqual(await found({ [machine + name]: source.replace(/}\s*$/, ' float extra = 1.; }') }), []);
   assert.match((await found({ [machine + name]: source.replace(/}\s*$/, ' nonsense; }') }))[0], /nonsense/);
 });

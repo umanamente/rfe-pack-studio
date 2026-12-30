@@ -1,5 +1,4 @@
 /** Finds the mistakes in a pack. The machine code of the mod reads the Skin folder, so its messages are those of the game. */
-import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
@@ -9,10 +8,6 @@ import { xml } from '../library/build/game-code.mjs';
 import { launch } from './browser.mjs';
 
 const MOD = 'umanamente.rimfactoryevolved', types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.wasm': 'application/wasm', '.webp': 'image/webp' };
-/** Equal for two pictures with the same pixels, however they were saved. */
-export const pixels = async file => createHash('sha256').update(await sharp(file).ensureAlpha().raw().toBuffer()).digest('hex');
-/** Equal for two shaders that differ only in spaces and line ends. */
-export const words = text => text.replace(/^\uFEFF/, '').split(/\s+/).filter(Boolean).join(' ');
 
 export async function check(pack, studio) {
   const errors = [], files = [...walk(pack)].map(f => posix(pack, f)).filter(f => !f.startsWith('.git/'));
@@ -26,24 +21,15 @@ export async function check(pack, studio) {
     for (const name of ['name', 'packageId', 'author', 'supportedVersions']) if (!child(about, name) && !(name === 'author' && child(about, 'authors'))) errors.push(`About/About.xml: ${name} is missing.`);
     if (/^yourname\./i.test(child(about, 'packageId')?.value.trim() ?? '')) errors.push('About/About.xml: packageId is still the one of the template. Two packs with the same ID cannot be used together.');
     const needs = child(about, 'modDependencies')?.children.map(c => child(c, 'packageId')?.value.trim().toLowerCase()) ?? [];
-    if (!needs.includes(MOD)) errors.push(`About/About.xml: modDependencies must name ${MOD}. The license allows changed pictures of the mod only in a pack that needs the mod.`);
+    if (!needs.includes(MOD)) errors.push(`About/About.xml: modDependencies must name ${MOD}. The license allows the pictures of the mod only in a pack that needs the mod.`);
   }
   if (!files.some(f => /^Defs\/.*\.xml$/.test(f) && /SkinPackDef>/.test(read(f)))) errors.push('Defs/Pack.xml is missing. It tells the mod that this is a pack.');
   if (has('About/Preview.png') && statSync(join(pack, 'About/Preview.png')).size >= 1 << 20) errors.push('About/Preview.png must be smaller than 1 MB. Steam refuses the upload.');
   const code = files.filter(f => /\.(dll|exe|cmd|bat|ps1)$/i.test(f));
   if (code.length) errors.push(`A pack contains no programs: ${code.join(', ')}`);
 
-  // Unchanged pictures and shaders of the mod may not be published again.
-  const originals = JSON.parse(readFileSync(join(studio, 'live/studio/originals.json'), 'utf8')), sources = JSON.parse(readFileSync(join(studio, 'live/studio/glsl.json'), 'utf8'));
   const skin = files.filter(f => /^Skin\/.*\.(png|xml|glsl|rfefont)$/i.test(f));
-  for (const f of skin) {
-    if (/\.png$/i.test(f)) {
-      const known = await pixels(join(pack, f)).then(p => originals[p], () => { errors.push(`${f} is not a readable PNG picture.`); });
-      if (known) errors.push(`${f} is an unchanged picture of the mod. Delete it, and the mod shows its own.`);
-    }
-    const source = sources[f.split('/').at(-1)];
-    if (source && words(read(f).toString('utf8')) === words(source)) errors.push(`${f} is an unchanged shader of the mod. Delete it, and the mod uses its own.`);
-  }
+  for (const f of skin.filter(f => /\.png$/i.test(f))) await sharp(join(pack, f)).stats().catch(() => errors.push(`${f} is not a readable PNG picture.`));
   const machines = new Set(skin.map(f => /^Skin\/Machines\/([^/]+)\/[^/]+$/.exec(f)?.[1]).filter(Boolean)).size;
   if (!machines) errors.push('Skin/Machines has no files. The pack changes nothing.');
   else errors.push(...await listen(studio, skin.map(f => [f, read(f).toString('base64')])));
