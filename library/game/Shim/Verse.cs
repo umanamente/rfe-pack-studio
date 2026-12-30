@@ -337,7 +337,7 @@ public class Graphic
     public Color color = Color.white, colorTwo = Color.white;
     public Color Color => color;
     public Shader Shader = ShaderDatabase.Cutout;
-    public virtual bool ShouldDrawRotated => true;
+    public virtual bool ShouldDrawRotated => data is not { drawRotated: false };
     public bool WestFlipped, EastFlipped;
     public Graphic ShadowGraphic => null;
     public virtual void Init(GraphicRequest req) => (data, Path, color, colorTwo, drawSize, Shader) = (req.graphicData, req.path, req.color, req.colorTwo, req.drawSize, req.shader ?? Shader);
@@ -376,13 +376,18 @@ public class Graphic
     public virtual Material MatSingle => MatSingleFor(null);
     public virtual Material MatAt(Rot4 rot, Thing thing = null) => MatSingleFor(thing);
     public virtual Mesh MeshAt(Rot4 rot) => MeshPool.plane10;
+    /// <summary>The site has no texture atlas, so a picture keeps its material and its whole plane.</summary>
+    public static void TryGetTextureAtlasReplacementInfo(Material mat, TextureAtlasGroup group, bool flipUv, bool vertexColors, out Material material, out Vector2[] uvs, out Color32 vertexColor) =>
+        (material, uvs, vertexColor) = (mat, null, new(255, 255, 255, 255));
     public virtual void Print(SectionLayer layer, Thing thing, float extra) { }
     public virtual void DrawWorker(Vector3 at, Rot4 rot, ThingDef def, Thing thing, float extra) => Draw(at, rot, thing, extra);
     protected static Quaternion QuatFromRot(Rot4 rot) => Quaternion.AngleAxis(rot.AsAngle, Vector3.up);
     public virtual void Draw(Vector3 at, Rot4 rot, Thing thing, float extra = 0) => Graphics.DrawMesh(MeshPool.plane10,
-        Matrix4x4.TRS(at, Quaternion.AngleAxis(data is { drawRotated: false } ? 0 : rot.AsAngle, Vector3.up), new(drawSize.x, 1, drawSize.y)), MatAt(rot, thing), 0);
+        Matrix4x4.TRS(at + DrawOffset(rot), Quaternion.AngleAxis(data is { drawRotated: false } ? 0 : rot.AsAngle, Vector3.up), new(drawSize.x, 1, drawSize.y)), MatAt(rot, thing), 0);
 }
 public struct GraphicRequest { public GraphicData graphicData; public string path; public Color color, colorTwo; public Vector2 drawSize; public Shader shader; }
+public enum TextureAtlasGroup { Building, Item, Misc }
+public static class TextureAtlasGroupUtility { public static TextureAtlasGroup ToAtlasGroup(this ThingCategory category) => category switch { ThingCategory.Building => TextureAtlasGroup.Building, ThingCategory.Item => TextureAtlasGroup.Item, _ => TextureAtlasGroup.Misc }; }
 [Flags] public enum LinkDirections { None = 0, Up = 1, Right = 2, Down = 4, Left = 8 }
 public class Graphic_Single : Graphic
 {
@@ -396,6 +401,8 @@ public class Graphic_Single : Graphic
         if (data?.shaderParameters is { } values) made.SetFloat("_Design", values._Design);
         return made;
     }
+    // The pictures of the mod with a class of their own print themselves with this material.
+    public override Material MatSingleFor(Thing t) => GetType() == typeof(Graphic_Single) ? base.MatSingleFor(t) : mat;
     public override void Print(SectionLayer layer, Thing thing, float extra) =>
         Printer_Plane.PrintPlane(layer, thing.TrueCenter() + DrawOffset(thing.Rotation), drawSize, mat, extra);
 }
@@ -415,10 +422,11 @@ public class Graphic_Multi : Graphic
     private static readonly Mesh Plane = MeshPool.plane10;
     private Material[] masks;
     protected override Graphic Copy() => new Graphic_Multi();
+    public override bool ShouldDrawRotated => false;
     protected override void Mask() => masks = Sides.Select(s => Masked(Path + s, Path + s + "m")).ToArray();
     public override Material MatAt(Rot4 rot, Thing thing = null) => masks?[rot.AsInt] ?? Plain(Path + Sides[rot.AsInt]);
     public override void Draw(Vector3 at, Rot4 rot, Thing thing, float extra = 0) =>
-        Graphics.DrawMesh(Plane, Matrix4x4.TRS(at, default, rot.IsHorizontal ? new(drawSize.y, 1, drawSize.x) : new(drawSize.x, 1, drawSize.y)), MatAt(rot, thing), 0);
+        Graphics.DrawMesh(Plane, Matrix4x4.TRS(at + DrawOffset(rot), default, rot.IsHorizontal ? new(drawSize.y, 1, drawSize.x) : new(drawSize.x, 1, drawSize.y)), MatAt(rot, thing), 0);
 }
 public static class GraphicDatabase
 {
@@ -600,10 +608,14 @@ public class ThingWithComps : Thing
     public override void TickRare() { foreach (var c in comps) c.CompTickRare(); }
     protected virtual void ReceiveCompSignal(string signal) { }
     public void BroadcastCompSignal(string signal) { ReceiveCompSignal(signal); foreach (var c in comps) c.ReceiveCompSignal(signal); }
-    protected override void DrawAt(Vector3 at, bool flip = false) { if (!comps.Any(c => c.DontDrawParent())) base.DrawAt(at, flip); Comps_DrawAt(at, flip); }
+    protected override void DrawAt(Vector3 at, bool flip = false) { if (!comps.Any(c => c.DontDrawParent())) base.DrawAt(at, flip); Comps_DrawAt(at, flip); foreach (var c in comps) c.PostDraw(); }
     protected void Comps_DrawAt(Vector3 at, bool flip) { foreach (var c in comps) c.DrawAt(at, flip); }
     // Without a map mesh, the picture of a building that hides its own animation is drawn here.
-    protected void Comps_PostDraw() { if (def.drawerType != DrawerType.RealtimeOnly) Graphic.Draw(DrawPos, Rotation, this); }
+    protected void Comps_PostDraw()
+    {
+        if (def.drawerType != DrawerType.RealtimeOnly) Graphic.Draw(DrawPos, Rotation, this);
+        foreach (var c in comps) c.PostDraw();
+    }
 }
 public class CompProperties
 {
@@ -616,6 +628,7 @@ public class ThingComp
     public ThingWithComps parent;
     public virtual void Initialize(CompProperties properties) => props = properties;
     public virtual void DrawAt(Vector3 at, bool flip = false) { }
+    public virtual void PostDraw() { }
     public virtual void PostSpawnSetup(bool respawningAfterLoad) { }
     public virtual void PostDeSpawn(Map map, DestroyMode mode = DestroyMode.Vanish) { }
     public virtual void ReceiveCompSignal(string signal) { }
@@ -810,7 +823,7 @@ public class MapDrawer
             SectionLayer.Clear();
             var things = Find.CurrentMap.listerThings.AllThings.OfType<ThingWithComps>().ToList();
             foreach (var t in things) t.Print(General);
-            foreach (var t in things) foreach (var c in t.AllComps) c.PostPrintOnto(null);
+            foreach (var t in things) foreach (var c in t.AllComps) c.PostPrintOnto(General);
             SectionLayer.Finish();
         }
         SectionLayer.Draw();
@@ -891,7 +904,7 @@ public class Map
         Floor.Draw();
         mapDrawer.Draw();
         var hidden = GetComponent<ProjectRimFactory.Common.PRFMapComponent>();
-        var things = listerThings.AllThings.Where(t => t.def.category != ThingCategory.Item || !hidden.ShouldHideItemsAtPos(t.Position)).ToList();
+        var things = listerThings.AllThings.Where(t => t.def.category != ThingCategory.Item || !hidden.ShouldHideItemsAtPos(t.Position) && ProjectRimFactory.AnimalStation.FeedRackOverlay.Shows(t)).ToList();
         for (var phase = DrawPhase.EnsureInitialized; phase <= DrawPhase.Draw; phase++)
             foreach (var t in things)
             {

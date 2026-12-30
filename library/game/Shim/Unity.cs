@@ -7,6 +7,7 @@ namespace UnityEngine;
 
 public struct Vector2(float x, float y) : IEquatable<Vector2>
 {
+    public static Vector2 Lerp(Vector2 a, Vector2 b, float t) => a + (b - a) * Mathf.Clamp01(t);
     public float x = x, y = y;
     public static Vector2 one => new(1, 1);
     public static Vector2 zero => default;
@@ -297,6 +298,7 @@ public class Mesh
     public void SetUVs(int _, Vector2[] v) => uv = v;
     public void SetTriangles(int[] t, int _) => triangles = t;
     public void RecalculateBounds() { }
+    public void RecalculateNormals() { }
 }
 
 public enum TextAnchor { MiddleCenter }

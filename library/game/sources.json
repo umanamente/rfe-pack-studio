@@ -50,6 +50,7 @@
     "Core/UI/Controls/PRF_Building.cs",
     "Core/UI/Controls/IPRF_Building.cs",
     "Core/Settings/Code/IProductionSettingsUser.cs",
+    "Core/Framework/Components/CompTallTop.cs",
     "Core/Framework/Interfaces/ILimitWatcher.cs",
     "Core/Framework/Interfaces/IProductLimitation.cs",
     "Core/Machines/Output/OutputCells.cs",
