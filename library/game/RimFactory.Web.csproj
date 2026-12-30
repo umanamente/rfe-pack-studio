@@ -22,5 +22,12 @@
   <ItemGroup>
     <TrimmerRootAssembly Include="RimFactory.Web" />
   </ItemGroup>
+  <!-- The license of the .NET runtime goes with its files. -->
+  <Target Name="RuntimeNotices" AfterTargets="Publish" DependsOnTargets="ResolveFrameworkReferences">
+    <ItemGroup>
+      <RuntimeNotice Include="%(ResolvedRuntimePack.PackageDirectory)/*.TXT" />
+    </ItemGroup>
+    <Copy SourceFiles="@(RuntimeNotice)" DestinationFolder="$(PublishDir)wwwroot/_framework" />
+  </Target>
   <Import Project="Generated/Sources.props" />
 </Project>

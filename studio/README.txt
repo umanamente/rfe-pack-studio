@@ -13,5 +13,9 @@ The program needs Windows and a browser. Your files stay on your computer until 
 It works without the internet, and with it the page asks GitHub if there is a newer version.
 Close the black window to stop it.
 
+The program is under the MIT License, see LICENSE. The machines in the folder "live" are parts of RimFactory Evolved:
+its code, shaders and pictures. They stay under its license, see LICENSES\RimFactoryEvolved.txt. You may use them
+in this program to make retexture packs, but not take them out or publish them.
+
 To update, replace this folder with the newer version. Your pack does not change.
 https://github.com/umanamente/rfe-pack-studio/releases/latest

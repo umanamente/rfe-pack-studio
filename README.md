@@ -50,3 +50,9 @@ New code of the mod can need new stand-ins. The daily check builds the library w
 3. Set the new version in the website.
 
 Raise the first number only if packs that were all right before would fail the check.
+
+## License
+
+[MIT](LICENSE). It covers everything in this repository and `library.tgz`.
+
+`PackStudio.zip` also contains parts of the mod: its compiled code in `RimFactory.Web.*.wasm`, its shaders, and its pictures in `live/textures`. They stay under the [license of the mod](https://github.com/umanamente/rimfactory-evolved/blob/main/LICENSE). You may use them in this program to make retexture packs, but not take them out or publish them. The build puts these parts in, so the same applies to your own builds.

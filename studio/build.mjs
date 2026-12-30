@@ -27,5 +27,8 @@ const pictures = gameTextures(mod), originals = {};
 for (const look of catalog(mod).all('.MachineLookDef')) for (const { value } of look.children.find(c => c.name === 'textures')?.children ?? [])
   if (pictures.has(value.trim())) originals[await pixels(join(mod, pictures.get(value.trim())))] = value.trim();
 save(join(page, 'originals.json'), JSON.stringify(originals));
-for (const name of ['LICENSE', 'LICENSES']) cpSync(join(mod, name), join(output, name), { recursive: true });
+// The program is under MIT. The parts of the mod in it keep their own license.
+cpSync(join(root, 'LICENSE'), join(output, 'LICENSE'));
+cpSync(join(mod, 'LICENSES'), join(output, 'LICENSES'), { recursive: true });
+cpSync(join(mod, 'LICENSE'), join(output, 'LICENSES/RimFactoryEvolved.txt'));
 console.log(`Built the Pack Studio ${version} in ${output}: ${made.shaders} shaders, ${made.textures} textures.`);
