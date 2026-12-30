@@ -2,7 +2,7 @@
   "mod": {
     "path": "../RimFactoryEvolved",
     "repository": "https://github.com/umanamente/rimfactory-evolved",
-    "revision": "2fe756d3a54035a55bb4cc4d79e919e245ff7354"
+    "revision": "08775161875103e65f78909a2fa667733c541354"
   },
   "template": {
     "path": "../rfe-pack-template",
