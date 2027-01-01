@@ -301,7 +301,12 @@
     "PRF_RoboticArm",
     "PRF_ElectronicChip_I",
     "PRF_DroneModule",
-    "PRF_MachineFrame_II"
+    "PRF_ElectronicChip_II",
+    "PRF_ElectronicChip_III",
+    "PRF_MachineFrame_I",
+    "PRF_MachineFrame_II",
+    "PRF_MachineFrame_III",
+    "PRF_DataDisk"
   ],
   "works": "Modules/Memorials/Data/Settings/SpecialSculpture.xml",
   "trimmed": [
@@ -410,6 +415,7 @@
     "CompProperties_Effecter",
     "CompProperties_MeditationFocus",
     "ModExtension_EffectWorking",
-    "CompProperties_Forbiddable"
+    "CompProperties_Forbiddable",
+    "CompColorable"
   ]
 }

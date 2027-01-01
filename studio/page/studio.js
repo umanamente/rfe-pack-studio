@@ -42,6 +42,10 @@ async function show(next = machine) {
   const sided = machine.textures.some(t => t.endsWith('_east'));
   if (!sided) side = 0;
   $('sides').hidden = !sided;
+  // An item, such as a machine frame, has no work and no layers, only pictures.
+  const item = !machine.values.length;
+  for (const element of [$('states'), $('play').parentElement, ...document.querySelectorAll('[data-tab]:not([data-tab="pictures"])')]) element.hidden = item;
+  if (item) tab = 'pictures';
   for (const [name, value] of [['side', side], ['product', product], ['state', state]]) scene.player.Set(name, value);
   const [x, z, width] = scene.player.Place(machine.machine).split(' ').map(Number);
   place = { x, z, side: width };

@@ -27,11 +27,19 @@ internal sealed class StudioScene() : Scene(20, 20)
     private float progress = -1;
 
     internal static ThingDef Shown => DefDatabase<MachineLookDef>.GetNamed(Look).Present.First();
+    // Items, such as the parts of machines, only lie there.
+    private static bool IsItem => Shown.category == ThingCategory.Item;
 
     internal override void Build()
     {
         Map.Add(new FishTankRenderer(Map));
         Fill(new(0, 0, 20, 20), Concrete);
+        machine = null;
+        if (IsItem)
+        {
+            Place(Shown.defName, At, At);
+            return;
+        }
         // The goods lie there only for the machine.
         Goods.Get("Steel").graphicData.color = Color.clear;
         var recipe = Recipe("Make_Studio", Job, Products[product], 1, ("Steel", 1));
@@ -71,10 +79,11 @@ internal sealed class StudioScene() : Scene(20, 20)
     {
         Building_AutoMachineTool tool => tool.JobShare,
         Building_ProgrammableAssembler { DisplayOrder: { } order } => 1 - order.WorkLeft / Job,
-        _ => machine.GetComp<CompPowerBattery>()?.StoredEnergyPct ?? 0,
+        _ => machine?.GetComp<CompPowerBattery>()?.StoredEnergyPct ?? 0,
     };
     internal override void Tick()
     {
+        if (IsItem) return;
         // Goods lie ready around the machine, and finished ones disappear.
         foreach (var thing in Map.listerThings.AllThings.Where(t => t.def.category == ThingCategory.Item && t.def.defName != "Steel").ToList()) thing.Destroy();
         if (Now % 30 == 0) foreach (var cell in GenAdj.CellsAdjacent8Way(machine))
@@ -83,6 +92,7 @@ internal sealed class StudioScene() : Scene(20, 20)
     }
     internal override void Set(string name, float value)
     {
+        if (IsItem) return;
         switch (name)
         {
             case "side": side = (int)value; Again(); break;
@@ -117,7 +127,7 @@ public static partial class Studio
     /// <summary>Width and height of the machine's picture in cells.</summary>
     [JSExport] internal static string Size() => FormattableString.Invariant($"{StudioScene.Shown.graphicData.drawSize.x} {StudioScene.Shown.graphicData.drawSize.y}");
 
-    [JSExport] internal static string Machines() => List(SkinCatalog.Machines.Where(l => !l.shared && l.values.Count > 0), l => Object(
+    [JSExport] internal static string Machines() => List(SkinCatalog.Machines.Where(l => !l.shared && (l.values.Count > 0 || l.Present.First().category == ThingCategory.Item)), l => Object(
         ("name", Text(l.defName)), ("machine", Text(l.Present.First().defName)), ("title", Text(l.Title)), ("group", Text(l.group.ToString())), ("picture", Text(l.Picture)), ("textures", List(l.textures, Text)), ("shaders", List(l.shaders, Text)),
         ("parts", List(l.parts, Text)), ("values", List(l.values, Text)),
         ("shared", List(SkinCatalog.Machines.Where(o => o.shared && o.Present.Any(l.Present.Contains)), o => Object(("name", Text(o.defName)), ("textures", List(o.textures, Text)), ("shaders", List(o.shaders, Text)))))));

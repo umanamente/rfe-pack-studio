@@ -129,6 +129,21 @@ test('fish farms bring the tank that they share, and take it with them', async (
   assert.deepEqual(looks(), ['Recycler']);
 });
 
+test('an item has pictures, but no work and no layers', async () => {
+  await page.click('#add');
+  await page.locator('.cards button', { hasText: /robotic arm/i }).click();
+  await page.click('dialog button.main');
+  await page.waitForFunction(() => document.querySelectorAll('.machine').length === 2);
+  await page.waitForSelector('#states', { state: 'hidden' });
+  assert.deepEqual(await page.locator('.tabs button:visible').allTextContents(), ['Pictures']);
+  assert.ok(existsSync(join(folder, 'Skin/Machines/RoboticArm/RoboticArm.png')));
+  assert.deepEqual(await messages(), []);
+  page.once('dialog', d => d.accept());
+  await page.locator('.machine', { hasText: /robotic arm/i }).locator('.remove').click({ force: true });
+  await page.waitForSelector('#states', { state: 'visible' });
+  assert.deepEqual(looks(), ['Recycler']);
+});
+
 test('the layer editor keeps what it does not know', async () => {
   const file = join(folder, machine, 'Machine.xml'), before = text();
   writeFileSync(file, '<Machine>\n  <!-- mine -->\n  <hide>animation</hide>\n  <sockets>95 50 69</sockets>\n</Machine>\n');
