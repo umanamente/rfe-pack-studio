@@ -358,6 +358,8 @@
   "pictures": [
     "Industry/Breakers/Breaker30kMotion",
     "Industry/Breakers/Breaker300kMotion",
+    "Industry/Breakers/Breaker30kMotionVertical",
+    "Industry/Breakers/Breaker300kMotionVertical",
     "RFE/Memorial/AncientConveyor",
     "RFE/Memorial/PegasusWing",
     "RFE/Memorial/Splitter",
